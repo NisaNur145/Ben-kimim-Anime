@@ -1,7 +1,7 @@
 // Oyunun kuralları: sıra kimde, hakem kim, puan kaç, hangi karakter seçilebilir.
 // Saf fonksiyonlar: Firebase'i de arayüzü de bilmez, kolayca test edilir.
 // Aynı kurallar sunucuda database.rules.json ile de zorunlu tutulur.
-import { JUDGE_MODES, SCORING, TURN } from "./constants.js";
+import { JUDGE_MODES, MARKS, SCORING, TURN, UNLIMITED_PASSES } from "./constants.js";
 import { randomInt } from "./random.js";
 
 export function isInRoom(room, uid) {
@@ -60,16 +60,56 @@ export function turnTimeline(room) {
   return { playStart, endAt: playStart + room.settings.duration * 1000 };
 }
 
-/** Süre içinde bilince: taban puan + kalan saniye (yukarı yuvarlanır). */
-export function guessPoints(remainingMs, durationSec) {
-  const seconds = Math.min(durationSec, Math.max(0, Math.ceil(remainingMs / 1000)));
-  return SCORING.BASE + seconds;
+/** Turda n. bilinen karakterin puanı: 100, 200, 300, ... */
+export function guessPoints(n) {
+  return SCORING.STEP * n;
 }
 
-/** Filtreye uyan ve bu oyunda henüz çıkmamış karakterler. */
-export function eligibleCharacters(characters, animeFilter, usedIds) {
-  return characters.filter(
-    (c) => (animeFilter.length === 0 || animeFilter.includes(c.anime)) && !usedIds.has(c.id)
+/** Süre dolduktan sonra "son anda bildi": sıradaki puanın yarısı. */
+export function latePoints(n) {
+  return SCORING.LATE_STEP * n;
+}
+
+/**
+ * Tur günlüğüne her karakterin kazandırdığı puanı ekler.
+ * [{c, r:"g"}, {c, r:"p"}, {c, r:"g"}] → puanlar 100, 0, 200
+ */
+export function scoreLog(log) {
+  let n = 0;
+  return log.map((e) => {
+    if (e.r === MARKS.GUESSED) return { ...e, points: guessPoints(++n) };
+    if (e.r === MARKS.LATE) return { ...e, points: latePoints(++n) };
+    return { ...e, points: 0 };
+  });
+}
+
+export function isUnlimitedPasses(passLimit) {
+  return passLimit >= UNLIMITED_PASSES;
+}
+
+export function passesLeft(room) {
+  const limit = room.settings.passLimit;
+  return isUnlimitedPasses(limit) ? Infinity : Math.max(0, limit - room.state.passes);
+}
+
+/** Filtreye (anime seçimi) uyan karakterler. */
+export function filteredCharacters(characters, animeFilter) {
+  return characters.filter((c) => animeFilter.length === 0 || animeFilter.includes(c.anime));
+}
+
+/**
+ * Sıradaki karakteri seçer. Öncelik:
+ *   1) bu oyunda hiç çıkmamış olanlar
+ *   2) havuz bittiyse: bu turda henüz çıkmamış olanlar (önceki turlardakiler tekrar gelebilir)
+ *   3) o da bittiyse: şu anki hariç herhangi biri
+ * @param {{characters, animeFilter, usedInGame:Set, seenInTurn:Set, currentId:string|null}} p
+ */
+export function pickNextCharacter({ characters, animeFilter, usedInGame, seenInTurn, currentId }) {
+  const pool = filteredCharacters(characters, animeFilter).filter((c) => c.id !== currentId);
+  return (
+    pickRandom(pool.filter((c) => !usedInGame.has(c.id))) ??
+    pickRandom(pool.filter((c) => !seenInTurn.has(c.id))) ??
+    pickRandom(pool)
   );
 }
 

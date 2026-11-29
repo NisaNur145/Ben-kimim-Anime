@@ -39,30 +39,41 @@ export const ROOM = Object.freeze({
 export const SETTINGS_OPTIONS = Object.freeze({
   DURATIONS: Object.freeze([60, 90, 120, 180]),
   ROUNDS: Object.freeze([1, 2, 3]),
+  PASS_LIMITS: Object.freeze([1, 3, 5, 99]), // 99 = sınırsız
   ANIME_FILTER_MAX: 50,
 });
 
-// Sonraki adımlarda kullanılacak oyun sabitleri
+export const UNLIMITED_PASSES = 99;
+
+// Bir turda n. bilinen karakter STEP * n puan verir (100, 200, 300, ...).
+// "Son anda bildi" sıradaki puanın yarısını verir. NOT: rules'ta da aynı sayılar yazıyor.
 export const SCORING = Object.freeze({
-  BASE: 50,           // süre içinde bilince taban puan (+ kalan saniye)
-  LATE_GUESS: 30,     // süre dolduktan sonra "Bildim"
-  MISSED: 0,
+  STEP: 100,
+  LATE_STEP: 50,
 });
 
 export const PHASES = Object.freeze({
   LOBBY: "lobby",
   TURN_INTRO: "turnIntro",       // "Sıra sende" — tahmin eden Başla'ya basacak
-  PLAYING: "playing",            // ilk 5 sn geri sayım, sonra süre işler
+  PLAYING: "playing",            // ilk 5 sn geri sayım, sonra süre işler; bildikçe / pas geçtikçe yeni karakter
   RESULT_PROMPT: "resultPrompt", // süre doldu, hakem "Bildim / Bilemedim" seçecek
   TURN_RESULT: "turnResult",     // tur sonucu gösteriliyor
   PODIUM: "podium",
 });
 
+// Turun nasıl bittiği
 export const RESULTS = Object.freeze({
-  GUESSED: "guessed",  // süre içinde bildi
-  LATE: "late",        // süre dolduktan sonra "Bildim"
-  MISSED: "missed",    // bilemedi
+  LATE: "late",        // süre doldu, son karakteri son anda bildi
+  MISSED: "missed",    // süre doldu, son karakteri bilemedi
   SKIPPED: "skipped",  // host turu atladı
+});
+
+// Tur içindeki her karakterin sonucu (tur günlüğü)
+export const MARKS = Object.freeze({
+  GUESSED: "g",
+  PASSED: "p",
+  LATE: "l",
+  MISSED: "m",
 });
 
 export const TURN = Object.freeze({
@@ -79,5 +90,6 @@ export const DEFAULT_SETTINGS = Object.freeze({
   duration: 180,
   roundsPerPlayer: 1,
   judgeMode: JUDGE_MODES.HOST,
+  passLimit: 3,
   animeFilter: Object.freeze([]),
 });

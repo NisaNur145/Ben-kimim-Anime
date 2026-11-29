@@ -1,11 +1,12 @@
 // Oyun içi akış: oda verisine bakıp hangi ekranın gösterileceğine karar verir,
 // sayacı işletir ve oyuncunun tuşlarını doğru yazma işlemine çevirir.
-import { PHASES, RESULTS, ROOM, SCORING } from "../core/constants.js";
+import { MARKS, PHASES, RESULTS, ROOM } from "../core/constants.js";
 import { toUserMessage } from "../core/errors.js";
 import { shuffle } from "../core/random.js";
 import {
-  canJudge, eligibleCharacters, guessPoints, judgeFor, nextTurnIndex, pickRandom,
-  playerAtTurn, playerName, ranking, totalTurns, turnTimeline, withPlaces,
+  canJudge, guessPoints, isUnlimitedPasses, judgeFor, latePoints,
+  nextTurnIndex, passesLeft, pickNextCharacter, playerAtTurn, playerName, ranking,
+  scoreLog, totalTurns, turnTimeline, withPlaces,
 } from "../core/turn-rules.js";
 
 const TIME_UP_RETRY_MS = 1000;
@@ -84,33 +85,51 @@ export class TurnController {
 
   // ---- Tuşlar ----
 
+  /** (Tahmin eden) Turu başlatır, ilk karakter seçilir. */
   begin = async () => {
     const room = this.#room;
     if (this.#busy || room?.state.phase !== PHASES.TURN_INTRO || room.state.player !== this.#uid) return;
-
-    const pool = eligibleCharacters([...this.#summaries.values()], room.settings.animeFilter, room.usedCharacters);
-    const pick = pickRandom(pool);
+    const pick = this.#pickNext(room);
     if (!pick) {
-      this.#toast.error("Havuzda karakter kalmadı. Host turu atlayabilir.");
+      this.#toast.error("Seçili animelerde karakter yok. Host turu atlayabilir.");
       return;
     }
-    await this.#run(() => this.#turns.beginTurn(this.#code, room.state, pick.id));
+    await this.#run(() => this.#turns.beginTurn(this.#code, room.state, pick));
   };
 
+  /** (Hakem) Doğru bildi → puan + sıradaki karakter. */
   guessed = async () => {
     const room = this.#room;
     if (this.#busy || room?.state.phase !== PHASES.PLAYING || !canJudge(room, this.#uid)) return;
-    const now = this.#clock.now();
-    const { playStart, endAt } = turnTimeline(room);
-    if (now < playStart || now >= endAt) return;
-    const points = guessPoints(endAt - now, room.settings.duration);
+    if (!this.#inPlayTime(room)) return;
+    const points = guessPoints(room.state.guessed + 1);
     await this.#run(() =>
-      this.#turns.submitResult(this.#code, room.state, { result: RESULTS.GUESSED, points, by: this.#uid })
+      this.#turns.guessed(this.#code, room.state, { points, nextCharacterId: this.#pickNext(room) })
     );
   };
 
-  late = () => this.#decideAfterTimeUp(RESULTS.LATE);
-  missed = () => this.#decideAfterTimeUp(RESULTS.MISSED);
+  /** (Tahmin eden) Pas → sıradaki karakter, puan yok. */
+  pass = async () => {
+    const room = this.#room;
+    if (this.#busy || room?.state.phase !== PHASES.PLAYING || room.state.player !== this.#uid) return;
+    if (!this.#inPlayTime(room) || passesLeft(room) <= 0) return;
+    await this.#run(() => this.#turns.pass(this.#code, room.state, { nextCharacterId: this.#pickNext(room) }));
+  };
+
+  /** (Hakem) Süre doldu, son karakteri son anda bildi. */
+  late = async () => {
+    const room = this.#room;
+    if (!this.#canDecideAfterTimeUp(room)) return;
+    const points = latePoints(room.state.guessed + 1);
+    await this.#run(() => this.#turns.late(this.#code, room.state, { points, by: this.#uid }));
+  };
+
+  /** (Hakem) Süre doldu, son karakteri bilemedi. */
+  missed = async () => {
+    const room = this.#room;
+    if (!this.#canDecideAfterTimeUp(room)) return;
+    await this.#run(() => this.#turns.missed(this.#code, room.state, { by: this.#uid }));
+  };
 
   next = async () => {
     const room = this.#room;
@@ -129,7 +148,10 @@ export class TurnController {
   skip = async () => {
     const room = this.#room;
     if (!this.#isHost() || ![PHASES.TURN_INTRO, PHASES.PLAYING, PHASES.RESULT_PROMPT].includes(room.state.phase)) return;
-    const ok = await this.#confirm.ask(`${playerName(room, room.state.player)} için bu tur 0 puanla atlansın mı?`, "Atla");
+    const ok = await this.#confirm.ask(
+      `${playerName(room, room.state.player)} için bu tur bitirilsin mi? Şu ana kadar kazandığı puanlar kalır.`,
+      "Turu Bitir"
+    );
     if (!ok || this.#room?.state.turnIndex !== room.state.turnIndex) return;
     await this.#run(() => this.#turns.skip(this.#code, this.#room.state, this.#uid));
   };
@@ -150,11 +172,29 @@ export class TurnController {
 
   // ---- İç işleyiş ----
 
-  async #decideAfterTimeUp(result) {
-    const room = this.#room;
-    if (this.#busy || room?.state.phase !== PHASES.RESULT_PROMPT || !canJudge(room, this.#uid)) return;
-    const points = result === RESULTS.LATE ? SCORING.LATE_GUESS : SCORING.MISSED;
-    await this.#run(() => this.#turns.submitResult(this.#code, room.state, { result, points, by: this.#uid }));
+  #canDecideAfterTimeUp(room) {
+    return !this.#busy && room?.state.phase === PHASES.RESULT_PROMPT && canJudge(room, this.#uid);
+  }
+
+  #inPlayTime(room) {
+    const now = this.#clock.now();
+    const { playStart, endAt } = turnTimeline(room);
+    return now >= playStart && now < endAt;
+  }
+
+  /** Sıradaki karakterin id'si (bu turdakileri ve şu ankini mümkünse tekrar getirmez). */
+  #pickNext(room) {
+    const s = room.state;
+    const seenInTurn = new Set(s.log.map((e) => e.c));
+    if (s.characterId) seenInTurn.add(s.characterId);
+    const pick = pickNextCharacter({
+      characters: [...this.#summaries.values()],
+      animeFilter: room.settings.animeFilter,
+      usedInGame: room.usedCharacters,
+      seenInTurn,
+      currentId: s.characterId,
+    });
+    return pick?.id ?? s.characterId; // havuzda tek karakter varsa aynısı kalır
   }
 
   /** Tuşları kilitleyip yazmayı yapar. Yarışı kaybettiyse (başkası önce bastıysa) sessiz kalır. */
@@ -190,6 +230,10 @@ export class TurnController {
   #character(id) {
     if (!id) return null;
     this.#loadImage(id);
+    return this.#summary(id);
+  }
+
+  #summary(id) {
     return this.#summaries.get(id) ?? { id, name: "?", anime: "" };
   }
 
@@ -250,13 +294,15 @@ export class TurnController {
           character: this.#character(s.characterId),
           canJudge: canJudge(room, this.#uid),
           guesserName,
+          lateLabel: `Son anda bildi (+${latePoints(s.guessed + 1)})`,
+          summary: `Şu ana kadar ${s.guessed} karakter, +${s.turnPoints} puan`,
         }));
         break;
 
       case PHASES.TURN_RESULT:
         this.#show(key, () => this.#view.showResult({
           ...this.#resultText(room),
-          character: this.#character(s.characterId),
+          entries: scoreLog(s.log).map((e) => ({ ...this.#summary(e.c), mark: e.r, points: e.points })),
           scores: this.#scoreRows(room),
           isHost,
           nextLabel: nextTurnIndex(room, s.turnIndex + 1) === -1 ? "Sonuçları Gör" : "Sonraki Tur",
@@ -275,8 +321,10 @@ export class TurnController {
   #introSubtitle(room) {
     const s = room.state;
     const guesser = room.players.find((p) => p.id === s.player);
+    const limit = room.settings.passLimit;
     if (s.player === this.#uid) {
-      return "Hazır olunca Başla'ya bas. Karakteri sen göremeyeceksin, arkadaşların ipucu verecek.";
+      const passText = isUnlimitedPasses(limit) ? "sınırsız pas hakkın var" : `${limit} pas hakkın var`;
+      return `Hazır olunca Başla'ya bas. Karakterleri sen göremeyeceksin, arkadaşların ipucu verecek. Süre bitene kadar bildiğin kadar puan: 1. karakter +100, 2. karakter +200… (${passText})`;
     }
     const parts = [];
     if (guesser && !guesser.connected) parts.push(`${guesser.name} şu an bağlı değil.`);
@@ -287,17 +335,29 @@ export class TurnController {
   #resultText(room) {
     const s = room.state;
     const name = playerName(room, s.player);
-    const byText = s.by ? `Karar veren: ${playerName(room, s.by)}` : "";
-    switch (s.result) {
-      case RESULTS.GUESSED: return { emoji: "🎉", title: `${name} bildi!`, pointsText: `+${s.points}`, byText };
-      case RESULTS.LATE: return { emoji: "😅", title: `${name} son anda bildi!`, pointsText: `+${s.points}`, byText };
-      case RESULTS.MISSED: return { emoji: "😢", title: `${name} bilemedi`, pointsText: "0", byText };
-      default: return { emoji: "⏭️", title: "Tur atlandı", pointsText: "", byText: "" };
-    }
+    const count = s.guessed;
+    const emoji = s.result === RESULTS.SKIPPED && count === 0 ? "⏭️" : count === 0 ? "😢" : count >= 5 ? "🔥" : count >= 3 ? "🎉" : "🙂";
+    const title = s.result === RESULTS.SKIPPED && s.log.length === 0
+      ? "Tur atlandı"
+      : count === 0 ? `${name} hiç bilemedi` : `${name} ${count} karakter bildi!`;
+    const byText = s.result === RESULTS.SKIPPED
+      ? "Tur host tarafından bitirildi."
+      : s.by ? `Son karakter için karar veren: ${playerName(room, s.by)}` : "";
+    return { emoji, title, pointsText: `+${s.turnPoints}`, byText };
   }
 
   #scoreRows(room) {
     return withPlaces(ranking(room)).map((p) => ({ name: p.name, score: p.score, place: p.place, isMe: p.id === this.#uid }));
+  }
+
+  #lastEvent(room) {
+    const scored = scoreLog(room.state.log);
+    const last = scored[scored.length - 1];
+    if (!last) return null;
+    const c = this.#summary(last.c);
+    return last.r === MARKS.PASSED
+      ? { kind: "pass", text: `⏭️ Pas: ${c.name}` }
+      : { kind: "guess", text: `✓ ${c.name} +${last.points}` };
   }
 
   #startTicker() {
@@ -323,11 +383,27 @@ export class TurnController {
       return;
     }
 
+    // Her bildi / pas sonrası adım değişir → ekran yeni karakterle yeniden çizilir
+    const step = s.guessed + s.passes;
+    const left = passesLeft(room);
+    const stats = {
+      guessed: s.guessed,
+      turnPoints: s.turnPoints,
+      nextPoints: guessPoints(s.guessed + 1),
+      passesText: left === Infinity ? "Pas: sınırsız" : `Pas: ${left} hak`,
+      last: this.#lastEvent(room),
+    };
+
     if (isGuesser) {
-      this.#show(`guessing:${s.turnIndex}`, () => this.#view.showGuessing());
+      this.#show(`guessing:${s.turnIndex}:${step}`, () => this.#view.showGuessing({
+        ...stats,
+        canPass: left > 0,
+        passLabel: left === Infinity ? "Pas" : `Pas (${left})`,
+      }));
     } else {
       const judge = canJudge(room, this.#uid);
-      this.#show(`watching:${s.turnIndex}`, () => this.#view.showWatching({
+      this.#show(`watching:${s.turnIndex}:${step}`, () => this.#view.showWatching({
+        ...stats,
         character: this.#character(s.characterId),
         guesserName: playerName(room, s.player),
         canJudge: judge,

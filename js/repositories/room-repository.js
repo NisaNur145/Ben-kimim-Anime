@@ -66,11 +66,24 @@ function toState(raw) {
     judge: str(s.judge),
     characterId: str(s.characterId),
     startedAt: num(s.startedAt),
+    guessed: num(s.guessed) ?? 0,
+    passes: num(s.passes) ?? 0,
+    turnPoints: num(s.turnPoints) ?? 0,
+    log: toLog(s.log),
     result: str(s.result),
-    points: num(s.points),
     by: str(s.by),
     resultAt: num(s.resultAt),
   };
+}
+
+/** Tur günlüğü: [{c: karakterId, r: "g"|"p"|"l"|"m"}, ...] sırayla. */
+function toLog(raw) {
+  const entries = Array.isArray(raw) ? raw.map((v, i) => [i, v]) : Object.entries(raw ?? {});
+  return entries
+    .map(([i, v]) => ({ i: Number(i), c: typeof v?.c === "string" ? v.c : "", r: typeof v?.r === "string" ? v.r : "" }))
+    .filter((e) => Number.isInteger(e.i) && e.c)
+    .sort((a, b) => a.i - b.i)
+    .map(({ c, r }) => ({ c, r }));
 }
 
 export class RoomRepository {

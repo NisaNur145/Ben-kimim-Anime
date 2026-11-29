@@ -62,17 +62,19 @@ export function validateSettings(s) {
   const duration = Number(s?.duration);
   const roundsPerPlayer = Number(s?.roundsPerPlayer);
   const judgeMode = s?.judgeMode;
+  const passLimit = Number(s?.passLimit);
   const animeFilter = Array.isArray(s?.animeFilter) ? s.animeFilter.map(cleanText).filter(Boolean) : [];
 
   if (!SETTINGS_OPTIONS.DURATIONS.includes(duration)) errors.push("Geçersiz süre.");
   if (!SETTINGS_OPTIONS.ROUNDS.includes(roundsPerPlayer)) errors.push("Geçersiz tur sayısı.");
   if (!Object.values(JUDGE_MODES).includes(judgeMode)) errors.push("Geçersiz 'Bildi' modu.");
+  if (!SETTINGS_OPTIONS.PASS_LIMITS.includes(passLimit)) errors.push("Geçersiz pas sınırı.");
   if (animeFilter.length > SETTINGS_OPTIONS.ANIME_FILTER_MAX) errors.push("Çok fazla anime seçildi.");
   if (animeFilter.some((a) => a.length > LIMITS.ANIME_MAX)) errors.push("Geçersiz anime adı.");
 
   return {
     ok: errors.length === 0,
     errors,
-    value: { duration, roundsPerPlayer, judgeMode, animeFilter: [...new Set(animeFilter)] },
+    value: { duration, roundsPerPlayer, judgeMode, passLimit, animeFilter: [...new Set(animeFilter)] },
   };
 }

@@ -2,6 +2,8 @@
 // Oyun içindeki turları TurnController yönetir; bu sınıf sadece hangi bölümde olunduğuna karar verir.
 // Tüm bağımlılıklar dışarıdan verilir; bu sınıf Firebase'i doğrudan tanımaz.
 import { ROOM, DEFAULT_SETTINGS, PHASES } from "../core/constants.js";
+
+const MIN_POOL = 2; // pas geçince gelecek en az bir karakter daha olsun
 import { toUserMessage } from "../core/errors.js";
 import { isValidRoomCode, validatePlayerName, validateSettings } from "../core/validators.js";
 
@@ -248,15 +250,17 @@ export class GameController {
 
   #startState(room) {
     const connected = room.players.filter((p) => p.connected).length;
-    const needed = room.players.length * room.settings.roundsPerPlayer;
+    const turns = room.players.length * room.settings.roundsPerPlayer;
     const pool = this.#views.settings.poolSize(room.settings.animeFilter);
 
     if (connected < ROOM.MIN_PLAYERS) {
       return { canStart: false, startHint: `Başlamak için en az ${ROOM.MIN_PLAYERS} oyuncu gerekli.` };
     }
-    if (pool < needed) {
-      return { canStart: false, startHint: `Havuzda yeterli karakter yok (${pool}/${needed}). Anime filtresini genişlet.` };
+    if (pool < MIN_POOL) {
+      return { canStart: false, startHint: `Seçili animelerde en az ${MIN_POOL} karakter olmalı (şu an ${pool}).` };
     }
-    return { canStart: true, startHint: `${needed} tur oynanacak.` };
+    // Bir turda ortalama ~5 karakter çıktığını varsayarak uyarı (havuz biterse karakterler tekrar gelir)
+    const repeatNote = pool < turns * 5 ? " Havuz küçük, bazı karakterler tekrar gelebilir." : "";
+    return { canStart: true, startHint: `${turns} tur oynanacak, havuzda ${pool} karakter var.${repeatNote}` };
   }
 }

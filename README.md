@@ -8,6 +8,7 @@ Vanilla JS + Firebase (Realtime Database + Authentication).
 - [x] **Adım 2:** Oda oluşturma, katılma, lobi, host ayarları
 - [x] **Adım 3:** Tur akışı (sıra sende → geri sayım → oyun → bildi / süre doldu) + puanlama
 - [x] **Adım 4:** Podyum ekranı ve "Tekrar Oyna"
+- [x] **Ek:** Heads Up modu (bir turda art arda karakter, pas hakkı, artan puan)
 - [ ] **Adım 5:** Cilalama (wake lock, sesler, kopma yönetimi, konfeti)
 
 ## Klasör yapısı
@@ -78,15 +79,21 @@ roomIndex/{kod}: oluşturulma zamanı      → 2 saatten eski odalar silinir
 ```
 lobby → turnIntro → playing (ilk 5 sn geri sayım) → resultPrompt (süre doldu) → turnResult → turnIntro … → podium → (Tekrar Oyna) lobby
 ```
+Bir turda tahmin eden süre bitene kadar art arda karakter bilmeye çalışır (Heads Up tarzı):
+bildikçe ya da pas geçtikçe yeni karakter gelir.
+
 | Geçiş | Kim yapabilir |
 |---|---|
-| Oyunu başlat, sonraki tur, turu atla, oyunu bitir, tekrar oyna | Host |
-| Başla (karakter seçilir, süre başlar) | Sadece sırası gelen oyuncu |
-| Bildi! (süre içinde) | Hakem ya da "Herkes" modunda tahmin eden hariç herkes |
+| Oyunu başlat, sonraki tur, turu bitir, oyunu bitir, tekrar oyna | Host |
+| Başla (ilk karakter gelir, süre başlar) | Sadece sırası gelen oyuncu |
+| Pas (sıradaki karakter, puan yok, tur başına sınırlı) | Sadece sırası gelen oyuncu |
+| Bildi! (puan + sıradaki karakter) | Hakem ya da "Herkes" modunda tahmin eden hariç herkes |
 | Süre doldu | Odadaki herkes (ilk yazan kazanır) |
-| Son anda bildi / Bilemedi | Hakem ya da "Herkes" modunda tahmin eden hariç herkes |
+| Son anda bildi / Bilemedi (son karakter için) | Hakem ya da "Herkes" modunda tahmin eden hariç herkes |
 
-Puan: süre içinde `50 + kalan saniye`, son anda `30`, bilemedi `0`. Eşit puanlılar aynı dereceyi paylaşır.
+**Puan:** Turda 1. bilinen karakter +100, 2. +200, 3. +300 … Pas zinciri bozmaz.
+"Son anda bildi" sıradaki puanın yarısını verir. Eşit puanlılar aynı dereceyi paylaşır.
+**Karakter seçimi:** Önce oyunda hiç çıkmamış karakterler gelir; havuz biterse önceki turlardakiler tekrar gelebilir (aynı turda tekrar etmez).
 "Tekrar Oyna": herkes lobiye döner, puanlar ve kullanılan karakterler sıfırlanır; ayarlar değiştirilebilir, yeni oyuncular katılabilir.
 
 ## Güvenlik notları
@@ -98,7 +105,7 @@ Puan: süre içinde `50 + kalan saniye`, son anda `30`, bilemedi `0`. Eşit puan
   - Resim yalnızca ≤120KB boyutunda base64 WebP veya JPEG olabilir (SVG ve `javascript:` gibi tehlikeli içerikler giremez)
   - Aynı karakter iki kez eklenemez (`characterIndex` ile, atomik olarak)
   - `createdAt` ve `createdBy` sonradan değiştirilemez
-- Odalar: odayı sadece oluşturan host açar, ayarları sadece host ve sadece lobide değiştirir. Oyuncu yalnızca kendi kaydını oluşturabilir, oyun başladıktan sonra yeni oyuncu katılamaz. Puanı kimse elle değiştiremez: puan yalnızca geçerli bir tur sonucuyla, sonucun yazıldığı aynı işlemde ve tam o sonucun puanı kadar artar. "Bildi" puanı sunucu saatine göre kontrol edilir (kalan süreden fazla puan yazılamaz). Tahmin edenin telefonu karakterin resmini hiç indirmez. Host oyuncu çıkarabilir, odayı kapatabilir. 2 saati geçen odaları herhangi bir oturum temizleyebilir.
+- Odalar: odayı sadece oluşturan host açar, ayarları sadece host ve sadece lobide değiştirir. Oyuncu yalnızca kendi kaydını oluşturabilir, oyun başladıktan sonra yeni oyuncu katılamaz. Puanı kimse elle değiştiremez: bir oyuncunun puanı yalnızca kendi turunun puanı arttığı kadar, aynı işlemde artar; tur puanı da kurallarca sadece 100 × (bilinen sayısı) ya da son anda 50 × (bilinen sayısı) kadar artabilir. "Bildi" ve "Pas" sadece süre içinde (sunucu saatine göre) kabul edilir, pas hakkı aşılamaz. Tahmin edenin telefonu karakterin resmini hiç indirmez. Host oyuncu çıkarabilir, odayı kapatabilir. 2 saati geçen odaları herhangi bir oturum temizleyebilir.
 - Oda kodları `crypto.getRandomValues` ile üretilir (tahmin edilemez).
 - Arayüz kullanıcı verisini **asla `innerHTML` ile basmaz**, her yerde `textContent` kullanılır (XSS koruması). `<img src>` ataması da yalnızca doğrulayıcıdan geçen data URL'ler için yapılır.
 - Resimler canvas'ta yeniden çizildiği için EXIF ve konum bilgileri silinir.

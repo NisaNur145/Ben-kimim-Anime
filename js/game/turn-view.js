@@ -17,7 +17,7 @@ export class TurnView {
 
   /**
    * @param {HTMLElement} root
-   * @param {{onBegin, onGuessed, onLate, onMissed, onNext, onSkip, onEnd, onLeave, onPlayAgain}} handlers
+   * @param {{onBegin, onGuessed, onPass, onLate, onMissed, onNext, onSkip, onEnd, onLeave, onPlayAgain}} handlers
    */
   constructor(root, handlers) {
     this.#root = root;
@@ -33,6 +33,11 @@ export class TurnView {
       countdown: q("[data-countdown]"),
       countdownSub: q("[data-countdown-sub]"),
       guessTimer: q("[data-guess-timer]"),
+      guessStats: q("[data-guess-stats]"),
+      guessLast: q("[data-guess-last]"),
+      pass: q("[data-pass]"),
+      watchStats: q("[data-watch-stats]"),
+      watchLast: q("[data-watch-last]"),
       watchTimer: q("[data-watch-timer]"),
       watchGuesser: q("[data-watch-guesser]"),
       watchCharacter: q("[data-watch-character]"),
@@ -40,6 +45,7 @@ export class TurnView {
       watchHint: q("[data-watch-hint]"),
       promptReveal: q("[data-prompt-reveal]"),
       promptQuestion: q("[data-prompt-question]"),
+      promptSummary: q("[data-prompt-summary]"),
       promptActions: q("[data-prompt-actions]"),
       promptWait: q("[data-prompt-wait]"),
       late: q("[data-late]"),
@@ -47,7 +53,7 @@ export class TurnView {
       resultEmoji: q("[data-result-emoji]"),
       resultTitle: q("[data-result-title]"),
       resultPoints: q("[data-result-points]"),
-      resultReveal: q("[data-result-reveal]"),
+      resultList: q("[data-result-list]"),
       resultBy: q("[data-result-by]"),
       scores: q("[data-scores]"),
       next: q("[data-next]"),
@@ -65,6 +71,7 @@ export class TurnView {
     const on = (el, fn) => el.addEventListener("click", () => fn());
     on(this.#els.begin, handlers.onBegin);
     on(this.#els.bildi, handlers.onGuessed);
+    on(this.#els.pass, handlers.onPass);
     on(this.#els.late, handlers.onLate);
     on(this.#els.missed, handlers.onMissed);
     on(this.#els.next, handlers.onNext);
@@ -89,8 +96,8 @@ export class TurnView {
 
   /** Aksiyon tuşlarını kilitler (çift basmayı önler). */
   setBusy(busy) {
-    for (const b of [this.#els.begin, this.#els.bildi, this.#els.late, this.#els.missed, this.#els.next, this.#els.playAgain]) {
-      b.disabled = busy;
+    for (const b of [this.#els.begin, this.#els.bildi, this.#els.pass, this.#els.late, this.#els.missed, this.#els.next, this.#els.playAgain]) {
+      b.disabled = busy || b.dataset.locked === "true";
     }
   }
 
@@ -109,7 +116,7 @@ export class TurnView {
     // gizli bile olsa başka bir karakter durmasın.
     if (name !== "watching") this.#els.watchCharacter.replaceChildren();
     if (name !== "prompt") this.#els.promptReveal.replaceChildren();
-    if (name !== "result") this.#els.resultReveal.replaceChildren();
+    if (name !== "result") this.#els.resultList.replaceChildren();
   }
 
   #characterCard(character) {
@@ -164,16 +171,45 @@ export class TurnView {
     this.#els.countdown.textContent = String(n);
   }
 
-  showGuessing() {
+  /** Tahmin edenin ekranı: karakter YOK; sayaç, bildiği sayı ve Pas tuşu. */
+  showGuessing({ guessed, turnPoints, nextPoints, passesText, last, canPass, passLabel }) {
     this.#panel("guessing");
+    this.#renderStats(this.#els.guessStats, { guessed, turnPoints, nextPoints, passesText });
+    this.#flash(this.#els.guessLast, last);
+    this.#els.pass.textContent = passLabel;
+    this.#els.pass.dataset.locked = String(!canPass); // hak bitince setBusy de açmasın
+    this.#els.pass.disabled = !canPass;
   }
 
-  showWatching({ character, guesserName, canJudge, hint }) {
+  /** Diğerlerinin ekranı: karakter + (hakemse) Bildi tuşu. */
+  showWatching({ character, guesserName, canJudge, hint, guessed, turnPoints, nextPoints, passesText, last }) {
     this.#panel("watching");
     this.#els.watchGuesser.textContent = `Tahmin eden: ${guesserName}`;
     this.#els.watchCharacter.replaceChildren(this.#characterCard(character));
+    this.#renderStats(this.#els.watchStats, { guessed, turnPoints, nextPoints, passesText });
+    this.#flash(this.#els.watchLast, last);
+    this.#els.bildi.textContent = `Bildi! ✓  +${nextPoints}`;
     show(this.#els.bildi, canJudge);
     this.#els.watchHint.textContent = hint;
+  }
+
+  #renderStats(target, { guessed, turnPoints, nextPoints, passesText }) {
+    target.replaceChildren(
+      h("span", { class: "stat", text: `✓ ${guessed}` }),
+      h("span", { class: "stat", text: `${turnPoints} puan` }),
+      h("span", { class: "stat stat--next", text: `Sıradaki +${nextPoints}` }),
+      h("span", { class: "stat", text: passesText })
+    );
+  }
+
+  /** Son bilinen / pas geçilen karakteri kısa bir animasyonla gösterir. */
+  #flash(target, last) {
+    show(target, Boolean(last));
+    if (!last) return;
+    target.textContent = last.text;
+    target.className = `last last--${last.kind}`;
+    void target.offsetWidth; // animasyonu yeniden başlat
+    target.classList.add("last--animate");
   }
 
   setTimer(seconds) {
@@ -185,27 +221,45 @@ export class TurnView {
     this.#els.watchTimer.classList.toggle("timer--urgent", urgent);
   }
 
-  showPrompt({ character, canJudge, guesserName }) {
+  showPrompt({ character, canJudge, guesserName, lateLabel, summary }) {
     this.#panel("prompt");
     this.#els.promptReveal.replaceChildren(this.#characterCard(character));
+    this.#els.promptSummary.textContent = summary;
+    this.#els.late.textContent = lateLabel;
     this.#els.promptQuestion.textContent = canJudge ? `${guesserName} son anda bildi mi?` : "";
     show(this.#els.promptQuestion, canJudge);
     show(this.#els.promptActions, canJudge);
     show(this.#els.promptWait, !canJudge);
   }
 
-  showResult({ emoji, title, pointsText, character, byText, scores, isHost, nextLabel }) {
+  showResult({ emoji, title, pointsText, entries, byText, scores, isHost, nextLabel }) {
     this.#panel("result");
     this.#els.resultEmoji.textContent = emoji;
     this.#els.resultTitle.textContent = title;
     this.#els.resultPoints.textContent = pointsText;
     show(this.#els.resultPoints, Boolean(pointsText));
-    this.#els.resultReveal.replaceChildren(...(character ? [this.#characterCard(character)] : []));
+    this.#els.resultList.replaceChildren(...entries.map((e) => this.#resultEntry(e)));
+    show(this.#els.resultList, entries.length > 0);
     this.#els.resultBy.textContent = byText;
     this.#scoreList(this.#els.scores, scores);
     show(this.#els.next, isHost);
     show(this.#els.nextWait, !isHost);
     this.#els.next.textContent = nextLabel;
+  }
+
+  #resultEntry(e) {
+    const icon = { g: "✓", l: "✓", p: "⏭️", m: "✗" }[e.mark] ?? "•";
+    const note = e.mark === "l" ? " (son anda)" : e.mark === "p" ? " (pas)" : "";
+    return h(
+      "li",
+      { class: `entry entry--${e.mark}` },
+      h("span", { class: "entry__icon", text: icon }),
+      h("span", { class: "entry__name" },
+        h("strong", { text: e.name }),
+        h("span", { class: "muted small", text: ` ${e.anime}${note}` })
+      ),
+      h("strong", { class: "entry__points", text: e.points ? `+${e.points}` : "" })
+    );
   }
 
   /** İlk üç basamakta (2-1-3 dizilişi), kalanlar altta liste. */

@@ -83,9 +83,14 @@
               <select data-rounds></select>
             </label>
           </div>
-          <label>"Bildi" tuşu kimde?
-            <select data-judge></select>
-          </label>
+          <div class="row">
+            <label>"Bildi" tuşu kimde?
+              <select data-judge></select>
+            </label>
+            <label>Pas hakkı (tur başına)
+              <select data-pass-limit></select>
+            </label>
+          </div>
           <fieldset class="animes">
             <legend>Animeler</legend>
             <div data-animes class="chips"></div>
@@ -129,7 +134,10 @@
       <div data-panel="guessing" class="game__panel center-text">
         <p data-guess-timer class="timer timer--huge"></p>
         <h2>Tahmin et! 🤔</h2>
-        <p class="muted">Arkadaşlarının ipuçlarını dinle.</p>
+        <div data-guess-stats class="stats"></div>
+        <p data-guess-last class="last" hidden></p>
+        <button data-pass class="btn btn--ghost btn--xl" type="button">Pas</button>
+        <p class="muted small">Bildikçe yeni karakter gelir. Bilemeyeceğin karakteri pas geç.</p>
       </div>
 
       <!-- Diğerlerinin ekranı: karakter + (hakemse) Bildi tuşu -->
@@ -138,6 +146,8 @@
           <span data-watch-guesser class="muted small"></span>
           <span data-watch-timer class="timer"></span>
         </div>
+        <div data-watch-stats class="stats"></div>
+        <p data-watch-last class="last" hidden></p>
         <div data-watch-character></div>
         <button data-bildi class="btn btn--success btn--xl" type="button">Bildi! ✓</button>
         <p data-watch-hint class="muted small center-text"></p>
@@ -146,6 +156,7 @@
       <!-- Süre doldu -->
       <div data-panel="prompt" class="panel game__panel center-text">
         <h2>⏰ Süre doldu!</h2>
+        <p data-prompt-summary class="muted small"></p>
         <div data-prompt-reveal></div>
         <p data-prompt-question></p>
         <div data-prompt-actions class="row">
@@ -160,7 +171,7 @@
         <p data-result-emoji class="big-emoji" aria-hidden="true"></p>
         <h2 data-result-title></h2>
         <p data-result-points class="points"></p>
-        <div data-result-reveal></div>
+        <ol data-result-list class="entries"></ol>
         <p data-result-by class="muted small"></p>
         <ol data-scores class="scores"></ol>
         <button data-next class="btn btn--primary btn--lg" type="button">Sonraki Tur</button>
@@ -178,7 +189,7 @@
 
       <div class="game__footer">
         <div data-host-tools class="game__host" hidden>
-          <button data-skip class="btn btn--ghost btn--sm" type="button">Turu atla</button>
+          <button data-skip class="btn btn--ghost btn--sm" type="button">Turu bitir</button>
           <button data-end class="btn btn--ghost btn--sm" type="button">Oyunu bitir</button>
         </div>
         <button data-game-leave class="btn btn--ghost btn--sm" type="button">Odadan çık</button>

@@ -29,6 +29,7 @@ let turnController = null;
 const turnView = new TurnView(byId("screen-game"), {
   onBegin: () => turnController.begin(),
   onGuessed: () => turnController.guessed(),
+  onPass: () => turnController.pass(),
   onLate: () => turnController.late(),
   onMissed: () => turnController.missed(),
   onNext: () => turnController.next(),

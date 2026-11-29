@@ -123,10 +123,8 @@
 .character__anime { color: var(--accent); font-weight: 600; }
 
 /* Sonuç / süre doldu ekranlarında karakter daha küçük */
-[data-prompt-reveal] .character__img,
-[data-result-reveal] .character__img { width: min(60%, 200px); }
-[data-prompt-reveal] .character__name,
-[data-result-reveal] .character__name { font-size: 1.3rem; }
+[data-prompt-reveal] .character__img { width: min(60%, 200px); }
+[data-prompt-reveal] .character__name { font-size: 1.3rem; }
 
 .points { font-size: 2.6rem; font-weight: 900; color: var(--success); margin: 0; }
 
@@ -161,3 +159,31 @@
 .step--2 { animation-delay: 0.15s; }
 .step--me .step__name { color: var(--primary); }
 @keyframes rise { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- Heads Up: sayaçlar, son olay, tur listesi ---------- */
+.stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
+.stat {
+  font-size: 0.85rem; font-weight: 700; padding: 0.25rem 0.65rem; border-radius: 999px;
+  background: var(--bg-2); border: 1px solid var(--border); font-variant-numeric: tabular-nums;
+}
+.stat--next { color: var(--success); border-color: #4ade8055; }
+
+.last { margin: 0; font-weight: 800; text-align: center; font-size: 1.05rem; overflow-wrap: anywhere; }
+.last--guess { color: var(--success); }
+.last--pass { color: var(--muted); }
+.last--animate { animation: flash 0.7s ease-out; }
+@keyframes flash { 0% { transform: scale(1.35); opacity: 0; } 40% { opacity: 1; } 100% { transform: none; } }
+
+[data-pass]:disabled { opacity: 0.4; }
+
+.entries { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; text-align: left; }
+.entry {
+  display: flex; align-items: center; gap: 0.6rem;
+  background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; padding: 0.4rem 0.7rem;
+}
+.entry__icon { width: 1.4rem; text-align: center; font-weight: 900; }
+.entry__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.entry__points { color: var(--success); font-variant-numeric: tabular-nums; }
+.entry--g .entry__icon, .entry--l .entry__icon { color: var(--success); }
+.entry--m .entry__icon { color: var(--danger); }
+.entry--p { opacity: 0.7; }
