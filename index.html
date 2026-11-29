@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <!-- İçerik Güvenlik Politikası: sadece kendi dosyalarımız + Firebase alan adları çalışabilir. -->
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.firebasedatabase.app;
+    connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app;
+    img-src 'self' data: blob:;
+    style-src 'self';
+    frame-src https://*.firebaseapp.com;
+    object-src 'none';
+    base-uri 'self';
+    form-action 'self';
+  " />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#0f0d1a" />
+  <link rel="icon" href="data:," />
+  <title>Ben Kimim? • Anime</title>
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/game.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="logo">Ben Kimim<span>?</span> <small>Anime</small></h1>
+  </header>
+
+  <main class="container narrow">
+    <!-- Yükleniyor -->
+    <section id="screen-loading" class="screen center">
+      <div class="spinner" aria-label="Yükleniyor"></div>
+    </section>
+
+    <!-- Ana sayfa -->
+    <section id="screen-home" class="screen" hidden>
+      <div class="hero">
+        <p class="hero__emoji" aria-hidden="true">🎭</p>
+        <h2>Anime karakterini tahmin et!</h2>
+        <p class="muted">Arkadaşların ipucu verir, sen bilmeye çalışırsın.</p>
+      </div>
+
+      <div class="panel stack">
+        <label>İsmin
+          <input data-name type="text" required autocomplete="nickname" placeholder="örn. Nisa" />
+        </label>
+
+        <button data-create class="btn btn--primary btn--lg" type="button">Oda Oluştur</button>
+
+        <div class="divider"><span>veya</span></div>
+
+        <form data-join-form class="join" novalidate>
+          <input data-code class="code-input" type="text" inputmode="numeric" autocomplete="off"
+                 maxlength="4" placeholder="Oda kodu" aria-label="Oda kodu" />
+          <button data-join class="btn btn--accent btn--lg" type="submit">Katıl</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Lobi -->
+    <section id="screen-lobby" class="screen" hidden>
+      <div class="panel room-code">
+        <p class="muted small">Oda kodu</p>
+        <p data-room-code class="room-code__value"></p>
+        <button data-copy-link class="btn btn--ghost btn--sm" type="button">🔗 Davet linkini kopyala</button>
+      </div>
+
+      <div class="panel">
+        <h2>Oyuncular <span data-player-count class="badge"></span></h2>
+        <ul data-players class="players"></ul>
+      </div>
+
+      <div id="settings" class="panel">
+        <h2>Ayarlar</h2>
+
+        <form data-settings-form class="stack" hidden>
+          <div class="row">
+            <label>Tur süresi
+              <select data-duration></select>
+            </label>
+            <label>Herkes kaç kez oynayacak?
+              <select data-rounds></select>
+            </label>
+          </div>
+          <label>"Bildi" tuşu kimde?
+            <select data-judge></select>
+          </label>
+          <fieldset class="animes">
+            <legend>Animeler</legend>
+            <div data-animes class="chips"></div>
+          </fieldset>
+          <p data-pool-info class="muted small"></p>
+        </form>
+
+        <div data-settings-summary class="summary" hidden></div>
+      </div>
+
+      <div class="actions">
+        <button data-start class="btn btn--primary btn--lg" type="button" hidden>Oyunu Başlat</button>
+        <p data-start-hint class="muted small center-text" hidden></p>
+        <p data-waiting class="waiting" hidden>Host'un oyunu başlatması bekleniyor<span class="dots"></span></p>
+        <button data-leave class="btn btn--ghost" type="button">Odadan Ayrıl</button>
+      </div>
+    </section>
+    <!-- Oyun -->
+    <section id="screen-game" class="screen game" hidden>
+      <div class="game__bar">
+        <span data-turn-label class="badge"></span>
+        <span data-my-score class="badge badge--accent"></span>
+      </div>
+
+      <!-- Sıra sende / Sıra: X -->
+      <div data-panel="intro" class="panel game__panel center-text">
+        <p data-intro-emoji class="big-emoji" aria-hidden="true"></p>
+        <h2 data-intro-title></h2>
+        <p data-intro-sub class="muted"></p>
+        <button data-begin class="btn btn--primary btn--xl" type="button">Başla</button>
+      </div>
+
+      <!-- 5..1 -->
+      <div data-panel="countdown" class="game__panel center-text">
+        <p class="muted">Hazırlan!</p>
+        <p data-countdown class="countdown" aria-live="assertive"></p>
+        <p data-countdown-sub class="muted"></p>
+      </div>
+
+      <!-- Tahmin edenin ekranı: karakter YOK, sadece sayaç -->
+      <div data-panel="guessing" class="game__panel center-text">
+        <p data-guess-timer class="timer timer--huge"></p>
+        <h2>Tahmin et! 🤔</h2>
+        <p class="muted">Arkadaşlarının ipuçlarını dinle.</p>
+      </div>
+
+      <!-- Diğerlerinin ekranı: karakter + (hakemse) Bildi tuşu -->
+      <div data-panel="watching" class="game__panel">
+        <div class="watch__bar">
+          <span data-watch-guesser class="muted small"></span>
+          <span data-watch-timer class="timer"></span>
+        </div>
+        <div data-watch-character></div>
+        <button data-bildi class="btn btn--success btn--xl" type="button">Bildi! ✓</button>
+        <p data-watch-hint class="muted small center-text"></p>
+      </div>
+
+      <!-- Süre doldu -->
+      <div data-panel="prompt" class="panel game__panel center-text">
+        <h2>⏰ Süre doldu!</h2>
+        <div data-prompt-reveal></div>
+        <p data-prompt-question></p>
+        <div data-prompt-actions class="row">
+          <button data-late class="btn btn--success" type="button">Son anda bildi (+30)</button>
+          <button data-missed class="btn btn--danger" type="button">Bilemedi</button>
+        </div>
+        <p data-prompt-wait class="muted">Hakemin kararı bekleniyor<span class="dots"></span></p>
+      </div>
+
+      <!-- Tur sonucu -->
+      <div data-panel="result" class="panel game__panel center-text">
+        <p data-result-emoji class="big-emoji" aria-hidden="true"></p>
+        <h2 data-result-title></h2>
+        <p data-result-points class="points"></p>
+        <div data-result-reveal></div>
+        <p data-result-by class="muted small"></p>
+        <ol data-scores class="scores"></ol>
+        <button data-next class="btn btn--primary btn--lg" type="button">Sonraki Tur</button>
+        <p data-next-wait class="muted small">Host sonraki tura geçecek<span class="dots"></span></p>
+      </div>
+
+      <!-- Oyun sonu: podyum -->
+      <div data-panel="podium" class="panel game__panel center-text">
+        <h2>🏆 Oyun bitti!</h2>
+        <div data-podium class="podium"></div>
+        <ol data-final-scores class="scores"></ol>
+        <button data-play-again class="btn btn--primary btn--lg" type="button">Tekrar Oyna</button>
+        <p data-play-again-wait class="muted small">Host yeni oyun başlatabilir<span class="dots"></span></p>
+      </div>
+
+      <div class="game__footer">
+        <div data-host-tools class="game__host" hidden>
+          <button data-skip class="btn btn--ghost btn--sm" type="button">Turu atla</button>
+          <button data-end class="btn btn--ghost btn--sm" type="button">Oyunu bitir</button>
+        </div>
+        <button data-game-leave class="btn btn--ghost btn--sm" type="button">Odadan çık</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="confirm-dialog" class="dialog">
+    <form method="dialog">
+      <p data-message></p>
+      <div class="form__actions">
+        <button class="btn btn--ghost" value="no">Vazgeç</button>
+        <button class="btn btn--danger" value="yes">Tamam</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script type="module" src="js/game/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+/* Admin paneline özel stiller */
+.login { width: min(380px, 100%); display: grid; gap: 0.9rem; }
+
+.form { display: grid; gap: 1rem; }
+.form__grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+.form__fields { display: grid; gap: 0.8rem; }
+.form__preview {
+  display: grid; place-items: center; align-content: center; gap: 0.4rem;
+  min-height: 180px;
+  border: 1px dashed var(--border); border-radius: 12px; padding: 0.6rem;
+  background: var(--bg-2); text-align: center;
+}
+.form__preview img { max-width: 100%; max-height: 240px; border-radius: 10px; object-fit: contain; }
+.form__actions { display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: flex-end; }
+
+@media (min-width: 720px) {
+  .form__grid { grid-template-columns: 1.4fr 1fr; }
+}
+
+.pool__head { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.pool__head h2 { margin: 0; }
+.pool__filters { display: flex; gap: 0.5rem; flex: 1 1 320px; max-width: 520px; }
+
+.grid {
+  display: grid; gap: 0.9rem;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+}
+.empty { color: var(--muted); grid-column: 1 / -1; text-align: center; padding: 2rem 0; }
+
+.char-card {
+  display: grid; grid-template-rows: auto 1fr auto;
+  background: var(--bg-2); border: 1px solid var(--border);
+  border-radius: 12px; overflow: hidden;
+}
+.char-card__img { aspect-ratio: 3 / 4; background: #000; }
+.char-card__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.char-card__body { padding: 0.6rem 0.7rem 0.2rem; }
+.char-card__name { font-size: 0.98rem; margin: 0 0 0.15rem; overflow-wrap: anywhere; }
+.char-card__anime { font-size: 0.8rem; color: var(--accent); margin: 0; overflow-wrap: anywhere; }
+.char-card__actions { display: flex; gap: 0.4rem; padding: 0.6rem 0.7rem 0.7rem; }
+.char-card__actions .btn { flex: 1; }

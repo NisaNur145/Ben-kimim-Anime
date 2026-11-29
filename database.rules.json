@@ -1,0 +1,173 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+    "characters": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "anime"
+      ],
+      "$id": {
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['name', 'anime', 'key', 'createdAt', 'createdBy']) && newData.parent().parent().child('characterImages').child($id).exists()",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+        },
+        "anime": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+        },
+        "key": {
+          ".validate": "newData.isString() && newData.parent().parent().parent().child('characterIndex').child(newData.val()).val() === $id"
+        },
+        "createdAt": {
+          ".validate": "data.exists() ? newData.val() === data.val() : newData.val() === now"
+        },
+        "createdBy": {
+          ".validate": "data.exists() ? newData.val() === data.val() : newData.val() === auth.uid"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "characterImages": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$id": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        ".validate": "newData.isString() && newData.val().length <= 120000 && newData.val().matches(/^data:image\\/(webp|jpeg);base64,[A-Za-z0-9+\\/]+=?=?$/) && newData.parent().parent().child('characters').child($id).exists()"
+      }
+    },
+    "characterIndex": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$key": {
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true && (!data.exists() || !newData.exists())",
+        ".validate": "newData.isString() && newData.parent().parent().child('characters').child(newData.val()).child('key').val() === $key"
+      }
+    },
+    "roomIndex": {
+      ".read": "auth != null",
+      ".indexOn": [
+        ".value"
+      ],
+      "$code": {
+        ".write": "auth != null && (newData.exists() ? (newData.val() === now && newData.parent().parent().child('rooms').child($code).child('hostId').val() === auth.uid) : !newData.parent().parent().child('rooms').child($code).exists())"
+      }
+    },
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && newData.child('hostId').val() === auth.uid && newData.child('players').child(auth.uid).exists()) || (data.exists() && data.child('createdAt').val() < now - 7200000 && (!newData.exists() || (newData.child('hostId').val() === auth.uid && newData.child('players').child(auth.uid).exists()))) || (data.exists() && !newData.exists() && data.child('hostId').val() === auth.uid))",
+        ".validate": "$code.length === 4 && $code.matches(/^[0-9]+$/) && newData.hasChildren(['hostId', 'createdAt', 'settings', 'state', 'players'])",
+        "hostId": {
+          ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val() || data.parent().child('createdAt').val() < now - 7200000)"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())"
+        },
+        "settings": {
+          ".write": "auth != null && data.parent().child('hostId').val() === auth.uid && data.parent().child('state').child('phase').val() === 'lobby'",
+          ".validate": "newData.hasChildren(['duration', 'roundsPerPlayer', 'judgeMode'])",
+          "duration": {
+            ".validate": "newData.val() === 60 || newData.val() === 90 || newData.val() === 120 || newData.val() === 180"
+          },
+          "roundsPerPlayer": {
+            ".validate": "newData.val() === 1 || newData.val() === 2 || newData.val() === 3"
+          },
+          "judgeMode": {
+            ".validate": "newData.val() === 'host' || newData.val() === 'everyone'"
+          },
+          "animeFilter": {
+            "$i": {
+              ".validate": "$i.length <= 2 && $i.matches(/^[0-9]+$/) && newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "state": {
+          ".write": "auth != null && newData.exists() && ((data.parent().child('hostId').val() === auth.uid && data.child('phase').val() === 'lobby' && newData.child('phase').val() === 'turnIntro' && newData.child('turnIndex').val() === 0 && newData.parent().child('players').child(newData.child('player').val()).exists() && newData.child('judge').val() !== newData.child('player').val() && !newData.child('result').exists() && !newData.child('points').exists() && !newData.child('by').exists() && !newData.child('resultAt').exists() && !newData.child('characterId').exists() && !newData.child('startedAt').exists()) || (data.parent().child('hostId').val() === auth.uid && data.child('phase').val() === 'turnResult' && newData.child('phase').val() === 'turnIntro' && newData.child('turnIndex').val() > data.child('turnIndex').val() && newData.parent().child('players').child(newData.child('player').val()).exists() && newData.child('judge').val() !== newData.child('player').val() && !newData.child('result').exists() && !newData.child('points').exists() && !newData.child('by').exists() && !newData.child('resultAt').exists() && !newData.child('characterId').exists() && !newData.child('startedAt').exists()) || (data.parent().child('hostId').val() === auth.uid && data.child('phase').val() !== 'lobby' && data.child('phase').val() !== 'podium' && newData.child('phase').val() === 'podium') || (data.parent().child('hostId').val() === auth.uid && (data.child('phase').val() === 'turnIntro' || data.child('phase').val() === 'playing' || data.child('phase').val() === 'resultPrompt') && newData.child('phase').val() === 'turnResult' && newData.child('turnIndex').val() === data.child('turnIndex').val() && newData.child('player').val() === data.child('player').val() && newData.child('result').val() === 'skipped' && newData.child('points').val() === 0 && newData.child('by').val() === auth.uid && newData.child('resultAt').val() === now) || (data.parent().child('hostId').val() === auth.uid && data.child('phase').val() === 'podium' && newData.child('phase').val() === 'lobby') || (data.parent().child('players').child(auth.uid).exists() && data.child('phase').val() === 'turnIntro' && data.child('player').val() === auth.uid && newData.child('phase').val() === 'playing' && newData.child('turnIndex').val() === data.child('turnIndex').val() && newData.child('player').val() === data.child('player').val() && newData.child('judge').val() === data.child('judge').val() && newData.child('startedAt').val() === now && root.child('characters').child(newData.child('characterId').val()).exists() && !data.parent().child('usedCharacters').child(newData.child('characterId').val()).exists() && newData.parent().child('usedCharacters').child(newData.child('characterId').val()).val() === true && !newData.child('result').exists() && !newData.child('points').exists() && !newData.child('by').exists() && !newData.child('resultAt').exists()) || (data.parent().child('players').child(auth.uid).exists() && data.child('phase').val() === 'playing' && newData.child('phase').val() === 'resultPrompt' && newData.child('turnIndex').val() === data.child('turnIndex').val() && newData.child('player').val() === data.child('player').val() && newData.child('judge').val() === data.child('judge').val() && newData.child('characterId').val() === data.child('characterId').val() && newData.child('startedAt').val() === data.child('startedAt').val() && now >= data.child('startedAt').val() + 5000 + data.parent().child('settings').child('duration').val() * 1000 - 1500 && !newData.child('result').exists() && !newData.child('points').exists() && !newData.child('by').exists() && !newData.child('resultAt').exists()) || (data.parent().child('players').child(auth.uid).exists() && auth.uid !== data.child('player').val() && (data.parent().child('settings').child('judgeMode').val() === 'everyone' || data.child('judge').val() === auth.uid) && (data.child('phase').val() === 'playing' || data.child('phase').val() === 'resultPrompt') && newData.child('phase').val() === 'turnResult' && newData.child('turnIndex').val() === data.child('turnIndex').val() && newData.child('player').val() === data.child('player').val() && newData.child('judge').val() === data.child('judge').val() && newData.child('characterId').val() === data.child('characterId').val() && newData.child('startedAt').val() === data.child('startedAt').val() && newData.child('by').val() === auth.uid && newData.child('resultAt').val() === now && ((data.child('phase').val() === 'playing' && newData.child('result').val() === 'guessed' && now >= data.child('startedAt').val() + 5000 - 1000 && newData.child('points').val() >= 50 && newData.child('points').val() <= 50 + data.parent().child('settings').child('duration').val() && newData.child('points').val() <= 50 + (data.child('startedAt').val() + 5000 + data.parent().child('settings').child('duration').val() * 1000 - now) / 1000 + 2) || (data.child('phase').val() === 'resultPrompt' && newData.child('result').val() === 'late' && newData.child('points').val() === 30) || (data.child('phase').val() === 'resultPrompt' && newData.child('result').val() === 'missed' && newData.child('points').val() === 0))))",
+          ".validate": "newData.hasChildren(['phase'])",
+          "phase": {
+            ".validate": "newData.val() === 'lobby' || newData.val() === 'turnIntro' || newData.val() === 'playing' || newData.val() === 'resultPrompt' || newData.val() === 'turnResult' || newData.val() === 'podium'"
+          },
+          "turnIndex": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+          },
+          "player": {
+            ".validate": "newData.isString()"
+          },
+          "judge": {
+            ".validate": "newData.isString()"
+          },
+          "characterId": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "startedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "result": {
+            ".validate": "newData.val() === 'guessed' || newData.val() === 'late' || newData.val() === 'missed' || newData.val() === 'skipped'"
+          },
+          "points": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 230"
+          },
+          "by": {
+            ".validate": "newData.isString()"
+          },
+          "resultAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && (($uid === auth.uid && (data.exists() || root.child('rooms').child($code).child('state').child('phase').val() === 'lobby')) || (!newData.exists() && root.child('rooms').child($code).child('hostId').val() === auth.uid))",
+            ".validate": "newData.hasChildren(['name', 'score', 'joinedAt', 'connected'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+            },
+            "score": {
+              ".write": "auth != null && root.child('rooms').child($code).child('players').child(auth.uid).exists()",
+              ".validate": "newData.isNumber() && (!data.exists() ? newData.val() === 0 : (newData.val() === data.val() || (newData.parent().parent().parent().child('state').child('phase').val() === 'turnResult' && data.parent().parent().parent().child('state').child('phase').val() !== 'turnResult' && newData.parent().parent().parent().child('state').child('player').val() === $uid && newData.val() === data.val() + newData.parent().parent().parent().child('state').child('points').val()) || (newData.val() === 0 && newData.parent().parent().parent().child('state').child('phase').val() === 'lobby' && newData.parent().parent().parent().child('hostId').val() === auth.uid)))"
+            },
+            "joinedAt": {
+              ".validate": "data.exists() ? newData.val() === data.val() : newData.val() === now"
+            },
+            "connected": {
+              ".validate": "newData.isBoolean()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "order": {
+          ".write": "auth != null && data.parent().child('hostId').val() === auth.uid && data.parent().child('state').child('phase').val() === 'lobby'",
+          "$i": {
+            ".validate": "$i.length <= 2 && $i.matches(/^[0-9]+$/) && newData.isString() && newData.parent().parent().child('players').child(newData.val()).exists()"
+          }
+        },
+        "usedCharacters": {
+          ".write": "auth != null && data.parent().child('hostId').val() === auth.uid && (data.parent().child('state').child('phase').val() === 'lobby' || data.parent().child('state').child('phase').val() === 'podium')",
+          "$id": {
+            ".write": "auth != null && !data.exists() && root.child('rooms').child($code).child('state').child('phase').val() === 'turnIntro' && root.child('rooms').child($code).child('state').child('player').val() === auth.uid",
+            ".validate": "newData.val() === true"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

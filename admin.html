@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- İçerik Güvenlik Politikası: sadece kendi dosyalarımız + Firebase alan adları çalışabilir.
+       Konsolda "Content Security Policy" hatası görürsen eksik alan adını buraya ekle. -->
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.firebasedatabase.app;
+    connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app;
+    img-src 'self' data: blob:;
+    style-src 'self';
+    frame-src https://*.firebaseapp.com;
+    object-src 'none';
+    base-uri 'self';
+    form-action 'self';
+  " />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" href="data:," />
+  <title>Ben Kimim? • Admin Paneli</title>
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/admin.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="logo">Ben Kimim<span>?</span> <small>Admin</small></h1>
+    <button id="logout" class="btn btn--ghost btn--sm" type="button" hidden>Çıkış</button>
+  </header>
+
+  <main class="container">
+    <!-- Yükleniyor -->
+    <section id="screen-loading" class="screen center">
+      <div class="spinner" aria-label="Yükleniyor"></div>
+    </section>
+
+    <!-- Giriş -->
+    <section id="screen-login" class="screen center" hidden>
+      <form id="login-form" class="panel login" autocomplete="on">
+        <h2>Admin Girişi</h2>
+        <label>E-posta
+          <input name="email" type="email" required autocomplete="username" maxlength="254" />
+        </label>
+        <label>Şifre
+          <input name="password" type="password" required autocomplete="current-password" minlength="6" maxlength="128" />
+        </label>
+        <button class="btn btn--primary" type="submit">Giriş Yap</button>
+      </form>
+    </section>
+
+    <!-- Yetkisiz hesap -->
+    <section id="screen-not-admin" class="screen center" hidden>
+      <div class="panel">
+        <h2>Yetki yok</h2>
+        <p><strong id="not-admin-email"></strong> hesabının admin yetkisi bulunmuyor.</p>
+        <button id="not-admin-logout" class="btn btn--ghost" type="button">Başka hesapla giriş yap</button>
+      </div>
+    </section>
+
+    <!-- Panel -->
+    <section id="screen-panel" class="screen" hidden>
+      <p class="muted">Giriş yapan: <span id="admin-email"></span></p>
+
+      <form id="character-form" class="panel form" novalidate>
+        <h2 data-title>Yeni Karakter Ekle</h2>
+
+        <div class="form__grid">
+          <div class="form__fields">
+            <label>Karakter adı
+              <input name="name" type="text" required maxlength="60" autocomplete="off" placeholder="örn. Monkey D. Luffy" />
+            </label>
+            <label>Anime adı
+              <input name="anime" type="text" required maxlength="60" autocomplete="off" list="anime-list" placeholder="örn. One Piece" />
+              <datalist id="anime-list"></datalist>
+            </label>
+            <label>Resim
+              <input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
+            </label>
+          </div>
+
+          <div class="form__preview">
+            <img data-preview alt="Önizleme" hidden />
+            <p class="muted small" data-preview-info></p>
+          </div>
+        </div>
+
+        <div class="form__actions">
+          <button class="btn btn--primary" type="submit">Havuza Ekle</button>
+          <button class="btn btn--ghost" type="button" data-cancel hidden>Vazgeç</button>
+        </div>
+      </form>
+
+      <section class="panel">
+        <div class="pool__head">
+          <h2>Karakter Havuzu <span id="character-count" class="badge"></span></h2>
+          <div class="pool__filters">
+            <input id="search" type="search" placeholder="Ara..." maxlength="60" aria-label="Karakter ara" />
+            <select id="anime-filter" aria-label="Animeye göre filtrele"></select>
+          </div>
+        </div>
+        <div id="character-grid" class="grid"></div>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="confirm-dialog" class="dialog">
+    <form method="dialog">
+      <p data-message></p>
+      <div class="form__actions">
+        <button class="btn btn--ghost" value="no">Vazgeç</button>
+        <button class="btn btn--danger" value="yes">Sil</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script type="module" src="js/admin/main.js"></script>
+</body>
+</html>
