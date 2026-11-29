@@ -1,113 +1,52 @@
 # Anime Ben Kimim? 🎭
 
-Telefonlardan oynanan, Kahoot tarzı çok oyunculu anime "Ben Kimim" oyunu.
-Vanilla JS + Firebase (Realtime Database + Authentication).
+Arkadaşlarınla telefondan oynayabileceğin, Kahoot tarzı çok oyunculu bir anime tahmin oyunu.
+Sırası gelen oyuncu ekranındaki karakteri göremez; diğerleri ipucu verir, o da süre bitmeden
+olabildiğince çok karakteri bilmeye çalışır.
 
-## Yol haritası
-- [x] **Adım 1:** Proje iskeleti, Firebase katmanı, güvenlik kuralları, admin paneli (karakter havuzu)
-- [x] **Adım 2:** Oda oluşturma, katılma, lobi, host ayarları
-- [x] **Adım 3:** Tur akışı (sıra sende → geri sayım → oyun → bildi / süre doldu) + puanlama
-- [x] **Adım 4:** Podyum ekranı ve "Tekrar Oyna"
-- [x] **Ek:** Heads Up modu (bir turda art arda karakter, pas hakkı, artan puan)
-- [ ] **Adım 5:** Cilalama (wake lock, sesler, kopma yönetimi, konfeti)
+**▶️ Hemen oyna:** https://nisanur145.github.io/Ben-kimim-Anime/
 
-## Klasör yapısı
-```
-index.html                  Oyun (ana sayfa + lobi)
-admin.html                  Admin paneli
-css/base.css                Ortak tema
-css/game.css                Oyun stilleri
-css/admin.css               Admin stilleri
-database.rules.json         Firebase güvenlik kuralları
-js/config/                  Firebase config (doldurulacak)
-js/core/                    SDK, sabitler, doğrulama, metin ve rastgelelik yardımcıları (UI'dan bağımsız)
-js/services/                AuthService, ImageProcessor, ServerClock, PresenceService, SessionStore
-js/repositories/            CharacterRepository, RoomRepository (veri erişimi)
-js/ui/                      Güvenli DOM yardımcıları, toast, onay kutusu, ekran geçişi
-js/admin/                   Admin ekranları + controller + main (composition root)
-js/game/                    Oyun ekranları + controller + main (composition root)
-```
+İÜC Anime Kulübü için yapıldı.
 
-**Katmanlar:** `view → controller → service/repository → Firebase SDK`.
-Her sınıf tek bir işi yapar, bağımlılıklarını constructor'dan alır ve hepsi yalnızca `main.js` içinde birbirine bağlanır.
+---
 
-## Kurulum
+## Nasıl oynanır?
 
-### 1. Firebase projesi
-Bu oyun için **yeni bir Firebase projesi** aç (örn. `anime-ben-kimim`).
-> ⚠️ Anime Tabu'nun projesini kullanırsan buradaki kurallar `cards` düğümünü kapatır ve Tabu çalışmaz.
+1. **Oda kur.** Biri ismini yazıp **Oda Oluştur**'a basar ve host olur. Ekranda 4 haneli bir oda kodu çıkar.
+2. **Odaya katıl.** Diğerleri kendi telefonlarından kodu girer ya da hostun paylaştığı davet linkine tıklar.
+3. **Ayarları seç.** Host tur süresini, herkesin kaç kez oynayacağını, pas hakkını ve hangi animelerden karakter çıkacağını belirler.
+4. **Sıra sende!** Sırası gelen oyuncu **Başla**'ya basar, 5'ten geriye sayılır ve karakterler gelmeye başlar.
+   - Tahmin edenin ekranında **sadece sayaç** vardır, karakteri göremez.
+   - Diğer herkes karakterin resmini ve adını görür, ipucu verir.
+5. **Bildikçe hızlan.** Doğru bilince hakem **Bildi!**'ye basar ve hemen yeni karakter gelir. Bilemeyeceğin karakteri **Pas** geçebilirsin.
+6. **Süre dolunca** ekranda kalan son karakter için hakem karar verir: son anda bildi mi, bilemedi mi?
+7. Herkes oynadıktan sonra **podyum** 🥇🥈🥉 çıkar. İstersen **Tekrar Oyna** ile aynı odada yeni bir oyun başlatırsın.
 
-### 2. Servisleri aç
-- **Build → Realtime Database → Create database** (konum: `europe-west1`, *locked mode*)
-- **Build → Authentication → Sign-in method:** `Email/Password` ve `Anonymous` aç
+## Puanlama
 
-### 3. Admin hesabı oluştur
-1. **Authentication → Users → Add user** ile e-posta ve şifre gir (güçlü bir şifre seç)
-2. Oluşan kullanıcının **User UID** değerini kopyala
-3. **Realtime Database → Data** sekmesinde köke şu kaydı elle ekle:
-   ```
-   admins
-     └── <UID>: true
-   ```
-   Admin yetkisi **sadece buradan** verilir. Kurallar bu düğüme yazmayı tamamen kapatır, yani uygulamadan kimse kendini admin yapamaz.
-
-### 4. Kuralları yükle
-`database.rules.json` dosyasının içeriğini **Realtime Database → Rules** sekmesine yapıştırıp **Publish**'e bas.
-
-### 5. Config'i doldur
-**Proje Ayarları → Uygulamalarınız → Web uygulaması ekle**, ardından çıkan değerleri `js/config/firebase-config.js` dosyasına yaz. `databaseURL` değeri Realtime Database sayfasının en üstünde yazar.
-
-### 6. Yerelde çalıştır
-ES module kullanıldığı için dosyayı çift tıklayarak açamazsın, bir sunucu gerekir:
-- VS Code → **Live Server** eklentisi → `admin.html` → *Open with Live Server*
-
-### 7. Yayınla (GitHub Pages)
-Repo'yu GitHub'a gönder, **Settings → Pages** sayfasından yayınla.
-Sonra **Firebase → Authentication → Settings → Authorized domains** listesine `kullaniciadin.github.io` alan adını ekle.
-
-## Veri yapısı
-```
-admins/{uid}: true                       → sadece Console'dan elle
-characters/{id}: {name, anime, key, ...} → hafif liste (herkes okur)
-characterImages/{id}: "data:image/webp…" → resimler tek tek okunur
-characterIndex/{key}: id                 → aynı karakter iki kez eklenemez
-rooms/{kod}: {hostId, settings, state, order, usedCharacters, players/{uid}}
-roomIndex/{kod}: oluşturulma zamanı      → 2 saatten eski odalar silinir
-```
-
-## Tur akışı
-```
-lobby → turnIntro → playing (ilk 5 sn geri sayım) → resultPrompt (süre doldu) → turnResult → turnIntro … → podium → (Tekrar Oyna) lobby
-```
-Bir turda tahmin eden süre bitene kadar art arda karakter bilmeye çalışır (Heads Up tarzı):
-bildikçe ya da pas geçtikçe yeni karakter gelir.
-
-| Geçiş | Kim yapabilir |
+| | Puan |
 |---|---|
-| Oyunu başlat, sonraki tur, turu bitir, oyunu bitir, tekrar oyna | Host |
-| Başla (ilk karakter gelir, süre başlar) | Sadece sırası gelen oyuncu |
-| Pas (sıradaki karakter, puan yok, tur başına sınırlı) | Sadece sırası gelen oyuncu |
-| Bildi! (puan + sıradaki karakter) | Hakem ya da "Herkes" modunda tahmin eden hariç herkes |
-| Süre doldu | Odadaki herkes (ilk yazan kazanır) |
-| Son anda bildi / Bilemedi (son karakter için) | Hakem ya da "Herkes" modunda tahmin eden hariç herkes |
+| Turda bilinen 1. karakter | +100 |
+| 2. karakter | +200 |
+| 3. karakter | +300 |
+| … | her seferinde +100 daha fazla |
+| Süre dolduktan sonra "son anda bildi" | sıradaki puanın yarısı |
+| Pas / bilemedi | 0 |
 
-**Puan:** Turda 1. bilinen karakter +100, 2. +200, 3. +300 … Pas zinciri bozmaz.
-"Son anda bildi" sıradaki puanın yarısını verir. Eşit puanlılar aynı dereceyi paylaşır.
-**Karakter seçimi:** Önce oyunda hiç çıkmamış karakterler gelir; havuz biterse önceki turlardakiler tekrar gelebilir (aynı turda tekrar etmez).
-"Tekrar Oyna": herkes lobiye döner, puanlar ve kullanılan karakterler sıfırlanır; ayarlar değiştirilebilir, yeni oyuncular katılabilir.
+Ne kadar hızlı bilirsen puanın o kadar katlanır. Pas geçmek seriyi bozmaz ama pas hakkın sınırlı!
 
-## Güvenlik notları
-- `apiKey` gizli değildir, her Firebase web uygulamasında görünür. Asıl koruma **kurallardadır**.
-- Uygulama arayüzde kayıt ekranı sunmasa da Firebase'in API'si üzerinden biri e-posta ile hesap açabilir. Bu bir sorun değildir, çünkü yazma yetkisi `admins/{uid}` kaydına bağlıdır ve hesap açmak tek başına yetki vermez.
-- Kurallar sunucu tarafında şunları zorunlu tutar:
-  - Karakterleri sadece adminler ekler, düzenler ve siler
-  - Alan tipleri ve uzunlukları kontrol edilir, beklenmeyen alanlar reddedilir
-  - Resim yalnızca ≤120KB boyutunda base64 WebP veya JPEG olabilir (SVG ve `javascript:` gibi tehlikeli içerikler giremez)
-  - Aynı karakter iki kez eklenemez (`characterIndex` ile, atomik olarak)
-  - `createdAt` ve `createdBy` sonradan değiştirilemez
-- Odalar: odayı sadece oluşturan host açar, ayarları sadece host ve sadece lobide değiştirir. Oyuncu yalnızca kendi kaydını oluşturabilir, oyun başladıktan sonra yeni oyuncu katılamaz. Puanı kimse elle değiştiremez: bir oyuncunun puanı yalnızca kendi turunun puanı arttığı kadar, aynı işlemde artar; tur puanı da kurallarca sadece 100 × (bilinen sayısı) ya da son anda 50 × (bilinen sayısı) kadar artabilir. "Bildi" ve "Pas" sadece süre içinde (sunucu saatine göre) kabul edilir, pas hakkı aşılamaz. Tahmin edenin telefonu karakterin resmini hiç indirmez. Host oyuncu çıkarabilir, odayı kapatabilir. 2 saati geçen odaları herhangi bir oturum temizleyebilir.
-- Oda kodları `crypto.getRandomValues` ile üretilir (tahmin edilemez).
-- Arayüz kullanıcı verisini **asla `innerHTML` ile basmaz**, her yerde `textContent` kullanılır (XSS koruması). `<img src>` ataması da yalnızca doğrulayıcıdan geçen data URL'ler için yapılır.
-- Resimler canvas'ta yeniden çizildiği için EXIF ve konum bilgileri silinir.
-- Sayfada Content-Security-Policy tanımlıdır: yalnızca kendi dosyalarımız ve Firebase alan adları çalışabilir.
-- İsteğe bağlı ek koruma olarak Firebase **App Check** (reCAPTCHA v3) açılabilir.
+## Özellikler
+
+- 📱 **Uygulama yüklemek yok:** Tarayıcıdan açılır, her telefonda çalışır.
+- 👥 **2-12 oyuncu**, oda koduyla ya da davet linkiyle katılım.
+- ⚙️ **Ayarlanabilir oyun:** Tur süresi 1-3 dk, herkes 1-3 kez oynar, pas hakkı 1 / 3 / 5 / sınırsız, istenen animeler seçilebilir.
+- ⚖️ **İki hakem modu:** "Bildi" tuşu sadece hakemde ya da tahmin eden hariç herkeste olabilir.
+- 🔄 **Kopma derdi yok:** Sayfa yenilense de oyuncu kaldığı odaya geri döner.
+- 🖼️ **Sürekli büyüyen karakter havuzu:** Kulüp yöneticileri admin panelinden yeni karakter ekler.
+- 🔒 **Hile koruması:** Puanlar ve oyun kuralları sunucu tarafında kontrol edilir.
+
+## Teknik
+
+Vanilla JavaScript (ES modules) · Firebase Realtime Database · Firebase Authentication · GitHub Pages
+
+Kurulum, kod yapısı, veri modeli ve güvenlik kuralları için: **[GELISTIRICI.md](GELISTIRICI.md)**
