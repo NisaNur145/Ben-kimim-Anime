@@ -74,6 +74,14 @@
               <input name="anime" type="text" required maxlength="60" autocomplete="off" list="anime-list" placeholder="örn. One Piece" />
               <datalist id="anime-list"></datalist>
             </label>
+            <label>Zorluk
+              <select name="difficulty" required>
+                <option value="" disabled>Zorluk seç</option>
+                <option value="easy">Kolay</option>
+                <option value="medium">Orta</option>
+                <option value="hard">Zor</option>
+              </select>
+            </label>
             <label>Resim
               <input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
             </label>
@@ -97,6 +105,7 @@
           <div class="pool__filters">
             <input id="search" type="search" placeholder="Ara..." maxlength="60" aria-label="Karakter ara" />
             <select id="anime-filter" aria-label="Animeye göre filtrele"></select>
+            <select id="difficulty-filter" aria-label="Zorluğa göre filtrele"></select>
           </div>
         </div>
         <div id="character-grid" class="grid"></div>

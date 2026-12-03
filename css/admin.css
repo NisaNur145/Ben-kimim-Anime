@@ -19,7 +19,8 @@
 
 .pool__head { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
 .pool__head h2 { margin: 0; }
-.pool__filters { display: flex; gap: 0.5rem; flex: 1 1 320px; max-width: 520px; }
+.pool__filters { display: flex; flex-wrap: wrap; gap: 0.5rem; flex: 1 1 320px; max-width: 640px; }
+.pool__filters > * { flex: 1 1 150px; }
 
 .grid {
   display: grid; gap: 0.9rem;
@@ -39,3 +40,13 @@
 .char-card__anime { font-size: 0.8rem; color: var(--accent); margin: 0; overflow-wrap: anywhere; }
 .char-card__actions { display: flex; gap: 0.4rem; padding: 0.6rem 0.7rem 0.7rem; }
 .char-card__actions .btn { flex: 1; }
+
+/* Zorluk rozeti */
+.diff {
+  display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 0.05rem 0.5rem;
+  border-radius: 999px; border: 1px solid; margin-bottom: 0.25rem;
+}
+.diff--easy { color: var(--success); border-color: #4ade8066; }
+.diff--medium { color: #ffd166; border-color: #ffd16666; }
+.diff--hard { color: var(--danger); border-color: #ff5c5c66; }
+.diff--untagged { color: var(--muted); border-color: var(--border); border-style: dashed; }

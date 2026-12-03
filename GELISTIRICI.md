@@ -9,6 +9,7 @@ Oyunun tanıtımı için [README.md](README.md) dosyasına bak.
 - [x] **Adım 3:** Tur akışı (sıra sende → geri sayım → oyun → bildi / süre doldu) + puanlama
 - [x] **Adım 4:** Podyum ekranı ve "Tekrar Oyna"
 - [x] **Ek:** Heads Up modu (bir turda art arda karakter, pas hakkı, artan puan)
+- [x] **Ek:** Karakter zorlukları (kolay → orta → zor döngüsü), aynı animeden art arda gelmeme, 30 oyuncu
 - [ ] **Adım 5:** Cilalama (wake lock, sesler, kopma yönetimi, konfeti)
 
 ## Klasör yapısı
@@ -70,7 +71,7 @@ Sonraki güncellemelerde commit + push yeterli; site 1-2 dakikada güncellenir.
 ## Veri yapısı
 ```
 admins/{uid}: true                       → sadece Console'dan elle
-characters/{id}: {name, anime, key, ...} → hafif liste (herkes okur)
+characters/{id}: {name, anime, difficulty?, key, ...} → hafif liste (herkes okur); difficulty: easy | medium | hard
 characterImages/{id}: "data:image/webp…" → resimler tek tek okunur
 characterIndex/{key}: id                 → aynı karakter iki kez eklenemez
 rooms/{kod}: {hostId, settings, state, order, usedCharacters, players/{uid}}
@@ -95,7 +96,12 @@ bildikçe ya da pas geçtikçe yeni karakter gelir.
 
 **Puan:** Turda 1. bilinen karakter +100, 2. +200, 3. +300 … Pas zinciri bozmaz.
 "Son anda bildi" sıradaki puanın yarısını verir. Eşit puanlılar aynı dereceyi paylaşır.
-**Karakter seçimi:** Önce oyunda hiç çıkmamış karakterler gelir; havuz biterse önceki turlardakiler tekrar gelebilir (aynı turda tekrar etmez).
+**Karakter seçimi** (`pickNextCharacter`, önemliden önemsize):
+1. Aynı turda tekrar etmez (havuz tamamen bitmedikçe).
+2. Zorluk sırasına uyar: turda bilinen sayısına göre kolay → orta → zor → kolay … Pas sırayı ilerletmez.
+   İstenen zorlukta karakter kalmadıysa en yakın zorluk kullanılır. Etiketsiz (eski) karakterler orta sayılır.
+3. Son 2 karakterin animesinden kaçınır.
+4. Oyunda henüz çıkmamış karakterleri tercih eder; havuz biterse önceki turlardakiler tekrar gelebilir.
 "Tekrar Oyna": herkes lobiye döner, puanlar ve kullanılan karakterler sıfırlanır; ayarlar değiştirilebilir, yeni oyuncular katılabilir.
 
 ## Güvenlik notları
@@ -103,7 +109,7 @@ bildikçe ya da pas geçtikçe yeni karakter gelir.
   GitHub'ın secret scanning uyarısı bu yüzden "Won't fix" olarak kapatıldı.
 - Uygulama arayüzde kayıt ekranı sunmasa da Firebase'in API'si üzerinden biri e-posta ile hesap açabilir. Bu bir sorun değildir, çünkü yazma yetkisi `admins/{uid}` kaydına bağlıdır ve hesap açmak tek başına yetki vermez.
 - Kurallar sunucu tarafında şunları zorunlu tutar:
-  - Karakterleri sadece adminler ekler, düzenler ve siler
+  - Karakterleri sadece adminler ekler, düzenler ve siler (zorluk alanı sadece easy / medium / hard olabilir)
   - Alan tipleri ve uzunlukları kontrol edilir, beklenmeyen alanlar reddedilir
   - Resim yalnızca ≤120KB boyutunda base64 WebP veya JPEG olabilir (SVG ve `javascript:` gibi tehlikeli içerikler giremez)
   - Aynı karakter iki kez eklenemez (`characterIndex` ile, atomik olarak)

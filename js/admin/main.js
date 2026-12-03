@@ -63,6 +63,7 @@ controller.attachViews({
       grid: byId("character-grid"),
       search: byId("search"),
       filter: byId("anime-filter"),
+      difficultyFilter: byId("difficulty-filter"),
       count: byId("character-count"),
     },
     { onEdit: controller.edit, onDelete: controller.remove }

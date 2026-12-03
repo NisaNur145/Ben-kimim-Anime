@@ -31,7 +31,7 @@ export const ROOM = Object.freeze({
   TTL_MS: 2 * 60 * 60 * 1000,  // 2 saat sonra oda "süresi dolmuş" sayılır
   PLAYER_NAME_MAX: 20,
   MIN_PLAYERS: 2,
-  MAX_PLAYERS: 12,
+  MAX_PLAYERS: 30,
   CREATE_ATTEMPTS: 8,
   CLEANUP_BATCH: 10,
 });
@@ -44,6 +44,20 @@ export const SETTINGS_OPTIONS = Object.freeze({
 });
 
 export const UNLIMITED_PASSES = 99;
+
+// Karakter zorlukları. Etiketsiz (eski) karakterler orta sayılır.
+export const DIFFICULTIES = Object.freeze({
+  EASY: "easy",
+  MEDIUM: "medium",
+  HARD: "hard",
+});
+export const DIFFICULTY_LABELS = Object.freeze({ easy: "Kolay", medium: "Orta", hard: "Zor" });
+export const DEFAULT_DIFFICULTY = DIFFICULTIES.MEDIUM;
+// Turda bilinen karakter sayısına göre sıradaki zorluk: kolay → orta → zor → kolay → ...
+// (Pas sırayı ilerletmez: aynı seviyeden yeni karakter gelir.)
+export const DIFFICULTY_CYCLE = Object.freeze([DIFFICULTIES.EASY, DIFFICULTIES.MEDIUM, DIFFICULTIES.HARD]);
+// Sıradaki karakter, son kaç karakterin animesinden kaçınsın
+export const RECENT_ANIME_WINDOW = 2;
 
 // Bir turda n. bilinen karakter STEP * n puan verir (100, 200, 300, ...).
 // "Son anda bildi" sıradaki puanın yarısını verir. NOT: rules'ta da aynı sayılar yazıyor.

@@ -19,6 +19,7 @@ olabildiğince çok karakteri bilmeye çalışır.
    - Tahmin edenin ekranında **sadece sayaç** vardır, karakteri göremez.
    - Diğer herkes karakterin resmini ve adını görür, ipucu verir.
 5. **Bildikçe hızlan.** Doğru bilince hakem **Bildi!**'ye basar ve hemen yeni karakter gelir. Bilemeyeceğin karakteri **Pas** geçebilirsin.
+   Karakterler zorluk sırasıyla gelir: **kolay → orta → zor → kolay …** Pas geçersen aynı seviyeden yeni bir karakter gelir.
 6. **Süre dolunca** ekranda kalan son karakter için hakem karar verir: son anda bildi mi, bilemedi mi?
 7. Herkes oynadıktan sonra **podyum** 🥇🥈🥉 çıkar. İstersen **Tekrar Oyna** ile aynı odada yeni bir oyun başlatırsın.
 
@@ -38,7 +39,8 @@ Ne kadar hızlı bilirsen puanın o kadar katlanır. Pas geçmek seriyi bozmaz a
 ## Özellikler
 
 - 📱 **Uygulama yüklemek yok:** Tarayıcıdan açılır, her telefonda çalışır.
-- 👥 **2-12 oyuncu**, oda koduyla ya da davet linkiyle katılım.
+- 👥 **2-30 oyuncu**, oda koduyla ya da davet linkiyle katılım.
+- 🎚️ **Zorluk sırası:** Her turda karakterler kolaydan zora sırayla gelir, art arda aynı animeden gelmemeye çalışır.
 - ⚙️ **Ayarlanabilir oyun:** Tur süresi 1-3 dk, herkes 1-3 kez oynar, pas hakkı 1 / 3 / 5 / sınırsız, istenen animeler seçilebilir.
 - ⚖️ **İki hakem modu:** "Bildi" tuşu sadece hakemde ya da tahmin eden hariç herkeste olabilir.
 - 🔄 **Kopma derdi yok:** Sayfa yenilense de oyuncu kaldığı odaya geri döner.

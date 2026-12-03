@@ -1,12 +1,12 @@
 // Oyun içi akış: oda verisine bakıp hangi ekranın gösterileceğine karar verir,
 // sayacı işletir ve oyuncunun tuşlarını doğru yazma işlemine çevirir.
-import { MARKS, PHASES, RESULTS, ROOM } from "../core/constants.js";
+import { MARKS, PHASES, RECENT_ANIME_WINDOW, RESULTS, ROOM } from "../core/constants.js";
 import { toUserMessage } from "../core/errors.js";
 import { shuffle } from "../core/random.js";
 import {
   canJudge, guessPoints, isUnlimitedPasses, judgeFor, latePoints,
   nextTurnIndex, passesLeft, pickNextCharacter, playerAtTurn, playerName, ranking,
-  scoreLog, totalTurns, turnTimeline, withPlaces,
+  scoreLog, targetDifficulty, totalTurns, turnTimeline, withPlaces,
 } from "../core/turn-rules.js";
 
 const TIME_UP_RETRY_MS = 1000;
@@ -89,7 +89,7 @@ export class TurnController {
   begin = async () => {
     const room = this.#room;
     if (this.#busy || room?.state.phase !== PHASES.TURN_INTRO || room.state.player !== this.#uid) return;
-    const pick = this.#pickNext(room);
+    const pick = this.#pickNext(room, targetDifficulty(0)); // ilk karakter hep kolay
     if (!pick) {
       this.#toast.error("Seçili animelerde karakter yok. Host turu atlayabilir.");
       return;
@@ -104,7 +104,10 @@ export class TurnController {
     if (!this.#inPlayTime(room)) return;
     const points = guessPoints(room.state.guessed + 1);
     await this.#run(() =>
-      this.#turns.guessed(this.#code, room.state, { points, nextCharacterId: this.#pickNext(room) })
+      this.#turns.guessed(this.#code, room.state, {
+        points,
+        nextCharacterId: this.#pickNext(room, targetDifficulty(room.state.guessed + 1)),
+      })
     );
   };
 
@@ -113,7 +116,9 @@ export class TurnController {
     const room = this.#room;
     if (this.#busy || room?.state.phase !== PHASES.PLAYING || room.state.player !== this.#uid) return;
     if (!this.#inPlayTime(room) || passesLeft(room) <= 0) return;
-    await this.#run(() => this.#turns.pass(this.#code, room.state, { nextCharacterId: this.#pickNext(room) }));
+    // Pas zorluk sırasını ilerletmez: aynı seviyeden yeni karakter gelir
+    const nextCharacterId = this.#pickNext(room, targetDifficulty(room.state.guessed));
+    await this.#run(() => this.#turns.pass(this.#code, room.state, { nextCharacterId }));
   };
 
   /** (Hakem) Süre doldu, son karakteri son anda bildi. */
@@ -182,16 +187,20 @@ export class TurnController {
     return now >= playStart && now < endAt;
   }
 
-  /** Sıradaki karakterin id'si (bu turdakileri ve şu ankini mümkünse tekrar getirmez). */
-  #pickNext(room) {
+  /** Sıradaki karakterin id'si: istenen zorlukta, son karakterlerden farklı animeden, mümkünse yeni. */
+  #pickNext(room, difficulty) {
     const s = room.state;
-    const seenInTurn = new Set(s.log.map((e) => e.c));
-    if (s.characterId) seenInTurn.add(s.characterId);
+    const turnIds = [...s.log.map((e) => e.c), ...(s.characterId ? [s.characterId] : [])];
+    const recentAnimes = new Set(
+      turnIds.slice(-RECENT_ANIME_WINDOW).map((id) => this.#summaries.get(id)?.anime).filter(Boolean)
+    );
     const pick = pickNextCharacter({
       characters: [...this.#summaries.values()],
       animeFilter: room.settings.animeFilter,
+      difficulty,
+      recentAnimes,
       usedInGame: room.usedCharacters,
-      seenInTurn,
+      seenInTurn: new Set(turnIds),
       currentId: s.characterId,
     });
     return pick?.id ?? s.characterId; // havuzda tek karakter varsa aynısı kalır

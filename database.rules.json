@@ -31,6 +31,9 @@
         "createdBy": {
           ".validate": "data.exists() ? newData.val() === data.val() : newData.val() === auth.uid"
         },
+        "difficulty": {
+          ".validate": "newData.val() === 'easy' || newData.val() === 'medium' || newData.val() === 'hard'"
+        },
         "$other": {
           ".validate": false
         }

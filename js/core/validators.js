@@ -1,6 +1,6 @@
 // Girdi doğrulama (saf fonksiyonlar). Aynı kurallar sunucuda database.rules.json ile de uygulanır;
 // buradaki kontrol sadece kullanıcıya hızlı ve anlaşılır geri bildirim içindir.
-import { LIMITS, ROOM, SETTINGS_OPTIONS, JUDGE_MODES } from "./constants.js";
+import { LIMITS, ROOM, SETTINGS_OPTIONS, JUDGE_MODES, DIFFICULTIES } from "./constants.js";
 import { cleanText } from "./text.js";
 
 // Sadece base64 webp/jpeg data URL. (src'ye "javascript:" vb. girmesini engeller.)
@@ -29,15 +29,21 @@ function validateText(label, value, max, errors) {
   return v;
 }
 
+export function isValidDifficulty(value) {
+  return Object.values(DIFFICULTIES).includes(value);
+}
+
 /**
- * @param {{name:string, anime:string, image?:string|null}} input
+ * @param {{name:string, anime:string, difficulty:string, image?:string|null}} input
  * @param {{requireImage:boolean}} options
- * @returns {{ok:boolean, errors:string[], value:{name:string, anime:string, image:string|null}}}
+ * @returns {{ok:boolean, errors:string[], value:{name:string, anime:string, difficulty:string, image:string|null}}}
  */
 export function validateCharacterInput(input, { requireImage }) {
   const errors = [];
   const name = validateText("Karakter adı", input.name, LIMITS.NAME_MAX, errors);
   const anime = validateText("Anime adı", input.anime, LIMITS.ANIME_MAX, errors);
+  const difficulty = input.difficulty;
+  if (!isValidDifficulty(difficulty)) errors.push("Zorluk seçmelisin.");
 
   const image = input.image ?? null;
   if (image === null) {
@@ -46,7 +52,7 @@ export function validateCharacterInput(input, { requireImage }) {
     errors.push("Resim geçersiz ya da çok büyük.");
   }
 
-  return { ok: errors.length === 0, errors, value: { name, anime, image } };
+  return { ok: errors.length === 0, errors, value: { name, anime, difficulty, image } };
 }
 
 /** @returns {{ok:boolean, errors:string[], value:string}} */

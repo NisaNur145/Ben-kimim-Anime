@@ -19,6 +19,7 @@ function toCharacter(id, raw, image = "") {
     name: String(raw?.name ?? ""),
     anime: String(raw?.anime ?? ""),
     key: String(raw?.key ?? ""),
+    difficulty: typeof raw?.difficulty === "string" ? raw.difficulty : null, // null = etiketsiz
     createdAt: Number(raw?.createdAt ?? 0),
     image: typeof image === "string" ? image : "",
   };
@@ -86,6 +87,7 @@ export class CharacterRepository {
         [`${C}/${id}`]: {
           name: data.name,
           anime: data.anime,
+          difficulty: data.difficulty,
           key,
           createdAt: serverTimestamp(),
           createdBy: uid,
@@ -108,6 +110,7 @@ export class CharacterRepository {
     const updates = {
       [`${C}/${existing.id}/name`]: data.name,
       [`${C}/${existing.id}/anime`]: data.anime,
+      [`${C}/${existing.id}/difficulty`]: data.difficulty,
     };
     if (data.image) updates[`${IMG}/${existing.id}`] = data.image;
 

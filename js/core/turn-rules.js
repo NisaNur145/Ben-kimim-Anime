@@ -1,7 +1,9 @@
 // Oyunun kuralları: sıra kimde, hakem kim, puan kaç, hangi karakter seçilebilir.
 // Saf fonksiyonlar: Firebase'i de arayüzü de bilmez, kolayca test edilir.
 // Aynı kurallar sunucuda database.rules.json ile de zorunlu tutulur.
-import { JUDGE_MODES, MARKS, SCORING, TURN, UNLIMITED_PASSES } from "./constants.js";
+import {
+  DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY_CYCLE, JUDGE_MODES, MARKS, SCORING, TURN, UNLIMITED_PASSES,
+} from "./constants.js";
 import { randomInt } from "./random.js";
 
 export function isInRoom(room, uid) {
@@ -97,20 +99,48 @@ export function filteredCharacters(characters, animeFilter) {
   return characters.filter((c) => animeFilter.length === 0 || animeFilter.includes(c.anime));
 }
 
+/** Etiketsiz karakterler orta sayılır. */
+export function difficultyOf(character) {
+  return Object.values(DIFFICULTIES).includes(character.difficulty) ? character.difficulty : DEFAULT_DIFFICULTY;
+}
+
+/** Turda `guessed` karakter bilindiyse sıradaki karakterin zorluğu (kolay → orta → zor → kolay ...). */
+export function targetDifficulty(guessed) {
+  return DIFFICULTY_CYCLE[guessed % DIFFICULTY_CYCLE.length];
+}
+
+/** İstenen zorluk yoksa önce en yakın zorluk denenir: kolay → orta → zor, orta → kolay → zor, zor → orta → kolay. */
+function difficultyPreference(target) {
+  const order = DIFFICULTY_CYCLE;
+  const i = order.indexOf(target);
+  return [...order].sort((a, b) => Math.abs(order.indexOf(a) - i) - Math.abs(order.indexOf(b) - i));
+}
+
 /**
- * Sıradaki karakteri seçer. Öncelik:
- *   1) bu oyunda hiç çıkmamış olanlar
- *   2) havuz bittiyse: bu turda henüz çıkmamış olanlar (önceki turlardakiler tekrar gelebilir)
- *   3) o da bittiyse: şu anki hariç herhangi biri
- * @param {{characters, animeFilter, usedInGame:Set, seenInTurn:Set, currentId:string|null}} p
+ * Sıradaki karakteri seçer. Şartlar (önemliden önemsize):
+ *   - aynı turda tekrar etmesin (havuz tamamen bitmedikçe)
+ *   - istenen zorlukta olsun (yoksa en yakın zorluk)
+ *   - son karakterlerle aynı animeden olmasın
+ *   - bu oyunda daha önce çıkmamış olsun
+ * Hepsine uyan yoksa şartlar bu sıranın tersinden gevşetilir.
+ * @param {{characters, animeFilter, difficulty, recentAnimes:Set, usedInGame:Set, seenInTurn:Set, currentId:string|null}} p
  */
-export function pickNextCharacter({ characters, animeFilter, usedInGame, seenInTurn, currentId }) {
+export function pickNextCharacter({ characters, animeFilter, difficulty, recentAnimes, usedInGame, seenInTurn, currentId }) {
   const pool = filteredCharacters(characters, animeFilter).filter((c) => c.id !== currentId);
-  return (
-    pickRandom(pool.filter((c) => !usedInGame.has(c.id))) ??
-    pickRandom(pool.filter((c) => !seenInTurn.has(c.id))) ??
-    pickRandom(pool)
-  );
+  const fresh = (c) => !usedInGame.has(c.id);
+  const unseen = (c) => !seenInTurn.has(c.id);
+  const varied = (c) => !recentAnimes.has(c.anime);
+
+  for (const level of difficultyPreference(difficulty)) {
+    const atLevel = pool.filter((c) => difficultyOf(c) === level);
+    const pick =
+      pickRandom(atLevel.filter((c) => varied(c) && fresh(c))) ??
+      pickRandom(atLevel.filter((c) => varied(c) && unseen(c))) ??
+      pickRandom(atLevel.filter(fresh)) ??
+      pickRandom(atLevel.filter(unseen));
+    if (pick) return pick;
+  }
+  return pickRandom(pool); // havuz bu turda tamamen tükendiyse
 }
 
 export function pickRandom(items) {

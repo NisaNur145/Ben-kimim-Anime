@@ -25,6 +25,7 @@ export class CharacterFormView {
       title: form.querySelector("[data-title]"),
       name: form.elements.namedItem("name"),
       anime: form.elements.namedItem("anime"),
+      difficulty: form.elements.namedItem("difficulty"),
       file: form.elements.namedItem("image"),
       preview: form.querySelector("[data-preview]"),
       previewInfo: form.querySelector("[data-preview-info]"),
@@ -52,6 +53,7 @@ export class CharacterFormView {
     this.#pendingImage = null;
     this.#els.name.value = character.name;
     this.#els.anime.value = character.anime;
+    this.#els.difficulty.value = character.difficulty ?? ""; // etiketsizse "Zorluk seç" görünür
     this.#els.file.value = "";
     this.#els.title.textContent = "Karakteri Düzenle";
     this.#els.submit.textContent = "Değişiklikleri Kaydet";
@@ -73,6 +75,7 @@ export class CharacterFormView {
     this.#editing = null;
     this.#pendingImage = null;
     this.#els.form.reset();
+    this.#els.difficulty.value = "";
     this.#els.title.textContent = "Yeni Karakter Ekle";
     this.#els.submit.textContent = "Havuza Ekle";
     show(this.#els.cancel, false);
@@ -107,6 +110,7 @@ export class CharacterFormView {
     const input = {
       name: this.#els.name.value,
       anime: this.#els.anime.value,
+      difficulty: this.#els.difficulty.value,
       image: this.#pendingImage,
     };
     this.#els.submit.disabled = true;

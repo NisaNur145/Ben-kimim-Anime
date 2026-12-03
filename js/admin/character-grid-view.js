@@ -2,6 +2,9 @@
 import { h, setSafeImage } from "../ui/dom.js";
 import { isSafeImageDataUrl } from "../core/validators.js";
 import { lowerTr } from "../core/text.js";
+import { DIFFICULTIES, DIFFICULTY_LABELS } from "../core/constants.js";
+
+const UNTAGGED = "untagged";
 
 export class CharacterGridView {
   #els;
@@ -9,7 +12,7 @@ export class CharacterGridView {
   #characters = [];
 
   /**
-   * @param {{grid:HTMLElement, search:HTMLInputElement, filter:HTMLSelectElement, count:HTMLElement}} els
+   * @param {{grid:HTMLElement, search:HTMLInputElement, filter:HTMLSelectElement, difficultyFilter:HTMLSelectElement, count:HTMLElement}} els
    * @param {{onEdit:(c)=>void, onDelete:(c)=>void}} handlers
    */
   constructor(els, handlers) {
@@ -17,6 +20,7 @@ export class CharacterGridView {
     this.#handlers = handlers;
     els.search.addEventListener("input", () => this.#render());
     els.filter.addEventListener("change", () => this.#render());
+    els.difficultyFilter.addEventListener("change", () => this.#render());
   }
 
   setCharacters(characters) {
@@ -34,14 +38,30 @@ export class CharacterGridView {
       ...animes.map((a) => h("option", { value: a, text: a }))
     );
     select.value = animes.includes(current) ? current : "";
+    this.#renderDifficultyOptions();
+  }
+
+  /** Zorluk filtresi: sayılarıyla birlikte; "Etiketsiz" eski karakterleri bulmak için. */
+  #renderDifficultyOptions() {
+    const select = this.#els.difficultyFilter;
+    const current = select.value;
+    const count = (d) => this.#characters.filter((c) => (c.difficulty ?? UNTAGGED) === d).length;
+    select.replaceChildren(
+      h("option", { value: "", text: "Tüm zorluklar" }),
+      ...Object.values(DIFFICULTIES).map((d) => h("option", { value: d, text: `${DIFFICULTY_LABELS[d]} (${count(d)})` })),
+      h("option", { value: UNTAGGED, text: `Etiketsiz (${count(UNTAGGED)})` })
+    );
+    select.value = current;
   }
 
   #filtered() {
     const q = lowerTr(this.#els.search.value);
     const anime = this.#els.filter.value;
+    const difficulty = this.#els.difficultyFilter.value;
     return this.#characters.filter(
       (c) =>
         (!anime || c.anime === anime) &&
+        (!difficulty || (c.difficulty ?? UNTAGGED) === difficulty) &&
         (!q || lowerTr(c.name).includes(q) || lowerTr(c.anime).includes(q))
     );
   }
@@ -73,6 +93,10 @@ export class CharacterGridView {
       h(
         "div",
         { class: "char-card__body" },
+        h("span", {
+          class: `diff diff--${c.difficulty ?? UNTAGGED}`,
+          text: c.difficulty ? DIFFICULTY_LABELS[c.difficulty] ?? "?" : "Etiketsiz",
+        }),
         h("h3", { class: "char-card__name", text: c.name }),
         h("p", { class: "char-card__anime", text: c.anime })
       ),
